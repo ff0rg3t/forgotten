@@ -48,7 +48,7 @@ public class TargetESP extends Module {
    private final tech.pain.client.modules.api.setting.impl.NumberSetting imageSize = new tech.pain.client.modules.api.setting.impl.NumberSetting("Размер картинки", 1.0F, 0.4F, 3.0F, 0.05F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Котозаяц"));
    private final ModeSetting imagePlace = new ModeSetting("Где картинка", () -> this.mode.is("Котозаяц"), "На цели", "Над головой");
    private final tech.pain.client.modules.api.setting.impl.BooleanSetting imageSway = new tech.pain.client.modules.api.setting.impl.BooleanSetting("Покачивается", true, () -> this.mode.is("Котозаяц"));
-   private final ModeSetting model3d = new ModeSetting("Модель", () -> this.mode.is("3D модель"), "Pain Logo", "Claw'd", "Свой файл");
+   private final ModeSetting model3d = new ModeSetting("Модель", () -> this.mode.is("3D модель"), "Forgotten Logo", "Claw'd", "Свой файл");
    private final ModeSetting place3d = new ModeSetting("Положение", () -> this.mode.is("3D модель"), "Над головой", "Орбита", "Кольцо вокруг");
    private final tech.pain.client.modules.api.setting.impl.NumberSetting size3d = new tech.pain.client.modules.api.setting.impl.NumberSetting("Размер", 0.9F, 0.3F, 3.0F, 0.05F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("3D модель"));
    private final tech.pain.client.modules.api.setting.impl.NumberSetting spin3d = new tech.pain.client.modules.api.setting.impl.NumberSetting("Вращение", 1.0F, 0.0F, 5.0F, 0.1F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("3D модель"));
@@ -254,7 +254,7 @@ public class TargetESP extends Module {
       );
    }
 
-   /** Свой файл: первый .fbx/.obj/.glb из папки Pain/models, конвертируется через Blender в фоне. */
+   /** Свой файл: первый .fbx/.obj/.glb из папки Forgotten/models, конвертируется через Blender в фоне. */
    private tech.pain.utility.render.level.Model3D customModel() {
       long now = System.currentTimeMillis();
       if (!this.customLoading && now - this.customChecked > 3000L) {
@@ -262,7 +262,7 @@ public class TargetESP extends Module {
          this.customLoading = true;
          Thread t = new Thread(() -> {
             try {
-               java.nio.file.Path dir = mc.runDirectory.toPath().resolve("Pain").resolve("models");
+               java.nio.file.Path dir = mc.runDirectory.toPath().resolve("Forgotten").resolve("models");
                java.nio.file.Files.createDirectories(dir);
                java.nio.file.Path source = null;
 
@@ -301,7 +301,7 @@ public class TargetESP extends Module {
             } finally {
                this.customLoading = false;
             }
-         }, "Pain-Model-Convert");
+         }, "Forgotten-Model-Convert");
          t.setDaemon(true);
          t.start();
       }
@@ -335,10 +335,10 @@ public class TargetESP extends Module {
          }
 
          if (model == null) {
-            model = tech.pain.utility.render.level.Model3D.bundled("pain_logo");
+            model = tech.pain.utility.render.level.Model3D.bundled("forgotten_logo");
          }
       } else {
-         model = tech.pain.utility.render.level.Model3D.bundled(this.model3d.is("Claw'd") ? "clawd" : "pain_logo");
+         model = tech.pain.utility.render.level.Model3D.bundled(this.model3d.is("Claw'd") ? "clawd" : "forgotten_logo");
       }
 
       if (model == null) {

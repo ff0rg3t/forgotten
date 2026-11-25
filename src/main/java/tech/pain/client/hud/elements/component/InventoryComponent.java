@@ -7,6 +7,7 @@ import tech.pain.base.animations.base.Easing;
 import tech.pain.base.font.Font;
 import tech.pain.base.font.Fonts;
 import tech.pain.base.theme.Theme;
+import tech.pain.client.hud.HudStyle;
 import tech.pain.client.hud.elements.draggable.DraggableHudElement;
 import tech.pain.utility.mixin.accessors.DrawContextAccessor;
 import tech.pain.utility.render.display.base.BorderRadius;
@@ -112,7 +113,7 @@ public class InventoryComponent extends DraggableHudElement {
          }
 
          ctx.drawRoundedBorder(this.x, this.y, gridWidth, gridHeight, 0.1F, BorderRadius.all(4.0F), theme.getForegroundStroke());
-         DrawUtil.drawRoundedCorner(ctx.getMatrices(), this.x, this.y, gridWidth, gridHeight, 0.1F, 20.0F, theme.getColor(), BorderRadius.all(4.0F));
+         DrawUtil.drawRoundedCorner(ctx.getMatrices(), this.x, this.y, gridWidth, gridHeight, 0.1F, 20.0F, HudStyle.accent(), BorderRadius.all(4.0F));
          ctx.getMatrices().pop();
       }
    }

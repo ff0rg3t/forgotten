@@ -102,11 +102,6 @@ public final class ModuleManager implements IMinecraft {
       registerRender();
       registerPlayer();
       registerMisc();
-      registerSwarm();
-   }
-
-   private void registerSwarm() {
-      registerModule(tech.pain.client.modules.impl.swarm.SwarmModule.INSTANCE);
    }
 
    private void registerCombat() {
@@ -118,6 +113,7 @@ public final class ModuleManager implements IMinecraft {
       registerModule(tech.pain.client.modules.impl.combat.AttributeSwap.INSTANCE);
       registerModule(tech.pain.client.modules.impl.combat.Backtrack.INSTANCE);
       registerModule(tech.pain.client.modules.impl.combat.AutoBuff.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.combat.AutoPot.INSTANCE);
       registerModule(tech.pain.client.modules.impl.combat.RageBot.INSTANCE);
       registerAlpha("tech.pain.client.modules.impl.combat.ElytraTarget");
       registerModule(ClickPearl.INSTANCE);
@@ -135,6 +131,8 @@ public final class ModuleManager implements IMinecraft {
       registerModule(GuiWalk.INSTANCE);
       registerModule(NoSlow.INSTANCE);
       registerModule(Speed.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.movement.AntiFlag.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.movement.Displacement.INSTANCE);
       registerModule(tech.pain.client.modules.impl.movement.Fly.INSTANCE);
       registerModule(AirStuck.INSTANCE);
       registerModule(ElytraMotion.INSTANCE);
@@ -155,6 +153,7 @@ public final class ModuleManager implements IMinecraft {
       registerModule(WorldTime.INSTANCE);
       registerModule(EntityESP.INSTANCE);
       registerModule(TargetESP.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.render.Optim.INSTANCE);
       registerModule(tech.pain.client.modules.impl.render.Shaders.INSTANCE);
       registerModule(tech.pain.client.modules.impl.render.Chams.INSTANCE);
       registerModule(tech.pain.client.modules.impl.render.WeatherControl.INSTANCE);
@@ -164,12 +163,14 @@ public final class ModuleManager implements IMinecraft {
       registerModule(tech.pain.client.modules.impl.render.BlockHighlight.INSTANCE);
       registerModule(tech.pain.client.modules.impl.render.HitMarker.INSTANCE);
       registerModule(tech.pain.client.modules.impl.render.Vignette.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.render.Dreamcore.INSTANCE);
       registerModule(tech.pain.client.modules.impl.render.KillEffect.INSTANCE);
       registerModule(tech.pain.client.modules.impl.render.Trails.INSTANCE);
       registerModule(tech.pain.client.modules.impl.render.Arrows.INSTANCE);
       registerModule(tech.pain.client.modules.impl.render.Radar.INSTANCE);
       registerModule(tech.pain.client.modules.impl.render.Emotes.INSTANCE);
       registerModule(tech.pain.client.modules.impl.render.Cosmetics.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.render.CameraRecorder.INSTANCE);
       registerModule(tech.pain.client.modules.impl.render.Nametags.INSTANCE);
       registerModule(tech.pain.client.modules.impl.render.ESP.INSTANCE);
       registerModule(tech.pain.client.modules.impl.render.SmoothCamera.INSTANCE);
@@ -205,8 +206,20 @@ public final class ModuleManager implements IMinecraft {
       }
       registerModule(tech.pain.client.modules.impl.misc.Spammer.INSTANCE);
       registerModule(tech.pain.client.modules.impl.misc.DiscordStatus.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.misc.IrcChat.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.render.DamageNumbers.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.render.TotemPop.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.render.SpeedLines.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.render.AttackRange.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.render.Footprints.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.render.DamageDirection.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.render.SprintDust.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.render.LandingShock.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.render.LockRing.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.render.ClientTorch.INSTANCE);
       registerModule(tech.pain.client.modules.impl.misc.Gta6Status.INSTANCE);
       registerModule(tech.pain.client.modules.impl.misc.ClaudeFeed.INSTANCE);
+      registerModule(tech.pain.client.modules.impl.misc.OpenCodeFeed.INSTANCE);
       registerModule(tech.pain.client.modules.impl.misc.HitSound.INSTANCE);
       registerModule(tech.pain.client.modules.impl.misc.ShootSounds.INSTANCE);
       registerModule(tech.pain.client.modules.impl.player.AutoWarden.INSTANCE);
@@ -214,7 +227,7 @@ public final class ModuleManager implements IMinecraft {
       registerAlpha("tech.pain.client.modules.impl.render.HitEffect");
       registerAlpha("tech.pain.client.modules.impl.render.Thunder");
       if (tech.pain.Edition.ALPHA) {
-         registerModule(tech.pain.client.modules.impl.render.FireChams.INSTANCE);
+         registerModule(tech.pain.client.modules.impl.render.BurnChams.INSTANCE);
       }
       registerAlpha("tech.pain.client.modules.impl.render.MotionBlur");
       registerAlpha("tech.pain.client.modules.impl.render.JumpEffect");
@@ -253,7 +266,7 @@ public final class ModuleManager implements IMinecraft {
          Object instance = Class.forName(className).getField("INSTANCE").get(null);
          this.registerModule((Module)instance);
       } catch (ReflectiveOperationException | LinkageError e) {
-         System.err.println("[Pain] модуль Alpha не загружен: " + className + " (" + e + ")");
+         System.err.println("[Forgotten] модуль Alpha не загружен: " + className + " (" + e + ")");
       }
    }
 

@@ -28,6 +28,12 @@
     "client.BackGroundRendererMixin",
     "client.CameraMixin",
     "client.SmoothCameraMixin",
+    "client.DroneCameraMixin",
+    "client.CameraCaptureMixin",
+    "client.CameraPresentMixin",
+    "client.CameraPassMixin",
+    "client.CameraHudMixin",
+    "client.ComboAttackMixin",
     "client.norender.NoRenderArmorMixin",
     "client.norender.NoRenderBeaconMixin",
     "client.norender.NoRenderBorderMixin",
@@ -50,7 +56,7 @@
     "client.MinecraftClientMixin",
     "client.MouseMixin",
     "client.render.LivingEntityRendererMixin",
-    "client.render.FireChamsItemRendererMixin",
+    "client.render.BurnChamsItemRendererMixin",
     "client.render.ScreenMixin",
     "client.render.WindowMixin",
     "client.render.gui.ClickableWidgetAccessor",
@@ -68,9 +74,12 @@
     "client.render.gui.hud.InGameHudMixin",
     "client.render.gui.screen.ChatScreenMixin",
     "client.render.gui.screen.HandledScreenMixin",
+      "client.render.gui.screen.HandledScreenStyleMixin",
     "minecraft.network.ClientPlayNetworkHandlerMixin",
     "minecraft.render.ClientWorldPropertiesMixin",
     "minecraft.render.EntityRenderDispatcherMixin",
+    "minecraft.render.BlockEntityRenderDispatcherMixin",
+    "minecraft.render.ParticleCullMixin",
     "minecraft.render.FeatureRendererMixin",
     "minecraft.render.MixinGameRenderer",
     "minecraft.render.PlayerEntityRendererMixin",
@@ -83,5 +92,5 @@
   "overwrites": {
     "requireAnnotations": true
   },
-  "refmap": "painpepe-refmap.json"
+  "refmap": "forgotten-refmap.json"
 }

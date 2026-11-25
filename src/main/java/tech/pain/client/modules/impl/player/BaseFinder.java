@@ -198,7 +198,7 @@ public final class BaseFinder extends Module {
       mc.inGameHud.getChatHud().addMessage(Text.of("§c[BaseFinder] §fБаза: §e" + where + " §7· хранилищ " + storages + ", до неё " + (int)Math.sqrt(mc.player.getBlockPos().getSquaredDistance(at)) + " блоков"));
 
       try {
-         Path file = mc.runDirectory.toPath().resolve("Pain").resolve("bases.txt");
+         Path file = mc.runDirectory.toPath().resolve("Forgotten").resolve("bases.txt");
          Files.createDirectories(file.getParent());
          String server = mc.getCurrentServerEntry() != null ? mc.getCurrentServerEntry().address : "одиночный мир";
          String line = java.time.LocalDateTime.now().withNano(0) + " | " + server + " | " + mc.world.getRegistryKey().getValue() + " | " + where + " | хранилищ " + storages + " (вес " + score + ")\n";

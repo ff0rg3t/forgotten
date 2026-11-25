@@ -45,6 +45,10 @@ public abstract class SmoothCameraMixin {
    @Inject(method = "update", at = @At("TAIL"))
    private void pain$stabilize(BlockView area, Entity focused, boolean thirdPerson, boolean inverseView, float tickDelta, CallbackInfo ci) {
       SmoothCamera module = SmoothCamera.INSTANCE;
+      if (tech.pain.client.modules.impl.render.CameraRecorder.INSTANCE.active()) {
+         return;
+      }
+
       if (!module.isEnabled() || !thirdPerson || focused == null) {
          this.pain$ready = false;
          return;

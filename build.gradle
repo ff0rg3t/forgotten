@@ -118,5 +118,25 @@ remapJar {
     dependsOn(shadowJar)
     inputFile = tasks.shadowJar.archiveFile
     // обычная сборка (alpha) называется как раньше; free — отдельным файлом рядом
-    archiveFileName = edition == 'alpha' ? "Pain.v${project.mod_version}.jar" : "Pain-Free.v${project.mod_version}.jar"
+    archiveFileName = edition == 'alpha' ? "Forgotten.v${project.mod_version}.jar" : "Forgotten-Free.v${project.mod_version}.jar"
 }
+
+// После каждой сборки свежий jar сам кладётся в инстанс Pain:
+// ./gradlew deployToInstance (или обычный build — задеплоится автоматически)
+def instanceModsDir = new File(System.getProperty('user.home'), '.minecraftx/instances/Pain/mods')
+// папка инстанса осталась Pain — переименуй инстанс в Forgotten или поправь путь
+
+tasks.register('deployToInstance', Copy) {
+    group = 'pain'
+    description = 'Кладёт собранный Forgotten в .minecraftx/instances/Pain/mods, удаляя старые'
+    dependsOn(remapJar)
+    from(tasks.remapJar.archiveFile)
+    into(instanceModsDir)
+    doFirst {
+        if (instanceModsDir.isDirectory()) {
+            delete fileTree(instanceModsDir) { include 'Pain*.jar', 'painpepe*.jar', 'Forgotten*.jar' }
+        }
+    }
+    onlyIf { instanceModsDir.isDirectory() }
+}
+tasks.named('build') { finalizedBy('deployToInstance') }

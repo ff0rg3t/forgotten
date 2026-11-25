@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class NeuroModel {
-   public static final Path DIR = Path.of("Pain", "neuro");
+   public static final Path DIR = Path.of("Forgotten", "neuro");
    private static final Path CURRENT_FILE = DIR.resolve("current.txt");
    public static final int INPUTS = 14;
    public static final int HIDDEN = 20;

@@ -36,14 +36,15 @@ public class WatermarkComponent extends DraggableHudElement {
       float x = this.getX();
       float y = this.getY();
       Theme theme = Pain.getInstance().getThemeManager().getCurrentTheme();
-      String name = "Pain";
+      String name = "forgotten";
       String fps = mc.getCurrentFps() + "fps";
       PlayerListEntry list = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
-      float width = 92.5F + Fonts.REGULAR.getWidth(NameProtect.INSTANCE.isEnabled() ? NameProtect.getCustomName() : mc.player.getNameForScoreboard(), 7.75F) + Fonts.REGULAR.getWidth(list != null ? list.getLatency() + "ms" : "0ms", 7.25F) + Fonts.REGULAR.getWidth(fps, 7.25F);
+      float nameW = Fonts.LOGO.getWidth(name, 7.25F);
+      float width = 12.75F + nameW + 8.0F + 58.5F + Fonts.REGULAR.getWidth(NameProtect.INSTANCE.isEnabled() ? NameProtect.getCustomName() : mc.player.getNameForScoreboard(), 7.75F) + Fonts.REGULAR.getWidth(list != null ? list.getLatency() + "ms" : "0ms", 7.25F) + Fonts.REGULAR.getWidth(fps, 7.25F);
       HudStyle.panel(ctx.getMatrices(), x - 0.5F, y - 1.5F, width, 14.25F, 5.0F, BorderRadius.all(3.0F), new ColorRGBA(80, 80, 80, 255));
-      ctx.drawText(Fonts.ICONS.getFont(6.5F), "B", x + 3.5F, y + 3.0F, theme.getColor());
-      ctx.drawText(Fonts.REGULAR.getFont(7.25F), name, x + 12.75F, y + 3.25F, HudStyle.title(new ColorRGBA(255, 255, 255, 255)));
-      x += 34.0F;
+      DrawUtil.drawTexture(ctx.getMatrices(), tech.pain.Pain.id("textures/badge/forgotten_logo.png"), x + 3.25F, y + 3.25F, 7.0F, 7.0F, theme.getColor());
+      ctx.drawText(Fonts.LOGO.getFont(7.25F), name, x + 12.75F, y + 3.25F, HudStyle.title(new ColorRGBA(255, 255, 255, 255)));
+      x += 12.75F + nameW + 8.0F;
       DrawUtil.drawRoundedRect(ctx.getMatrices(), x + 4.0F, y + 5.25F, 2.0F, 2.0F, BorderRadius.all(0.5F), theme.getColor());
       ctx.drawText(Fonts.ICONS2.getFont(6.0F), "\uf007", x + 10.0F, y + 3.75F, theme.getColor());
       ctx.drawText(Fonts.REGULAR.getFont(7.25F), NameProtect.INSTANCE.isEnabled() ? NameProtect.getCustomName() : mc.player.getNameForScoreboard(), x + 18.0F, y + 3.25F, new ColorRGBA(255, 255, 255, 255));
@@ -88,32 +89,51 @@ public class WatermarkComponent extends DraggableHudElement {
       String ping = (entry != null ? entry.getLatency() : 0) + "ms";
       String fps = mc.getCurrentFps() + "fps";
       String time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
-      String[] icons = {"\uf007", "\uf1eb", "\uf624", "\uf017"};
-      String[] parts = {user, ping, fps, time};
-      float h = 17.0F;
-      float w = 8.0F + 9.0F + 3.0F + Fonts.MEDIUM.getWidth("Pain", 7.5F) + 6.0F;
+       String[] icons = {"\uf007", "\uf1eb", "\uf624", "\uf017"};
+       String[] parts = {user, ping, fps, time};
+       boolean aurora = HudStyle.isAurora();
+       float h = aurora ? 20.0F : 17.0F;
+       float logoSize = aurora ? 12.0F : 8.5F;
+       float logoX = aurora ? 5.0F : 6.5F;
+       float logoY = aurora ? 4.0F : 4.25F;
+       float textSize = aurora ? 10.5F : 9.5F;
+       float logoGap = aurora ? 7.0F : 6.0F;
+       float vOff = aurora ? 1.5F : 0.0F;
+       float w = (aurora ? 7.0F : 8.0F) + logoSize + (aurora ? 3.0F : 2.0F) + Fonts.LOGO.getWidth("forgotten", textSize) + logoGap;
 
-      for (String part : parts) {
-         w += 7.0F + 9.0F + Fonts.REGULAR.getWidth(part, 7.0F) + 2.0F;
-      }
+       for (String part : parts) {
+          w += 7.0F + 9.0F + Fonts.REGULAR.getWidth(part, 7.0F) + 2.0F;
+       }
 
-      w += 4.0F;
-      HudStyle.rockPanel(m, x, y, w, h, 1.0F);
-      ColorRGBA c1 = theme.getColor();
-      ColorRGBA c2 = theme.getSecondColor();
-      ctx.drawText(Fonts.ICONS.getFont(8.0F), "B", x + 7.0F, y + 4.5F, tech.pain.utility.render.display.base.Gradient.of(c1, c2, c1, c2));
-      float cx = x + 19.0F;
-      ctx.drawText(Fonts.MEDIUM.getFont(7.5F), "Pain", cx, y + 5.0F, new ColorRGBA(255, 255, 255, 255));
-      cx += Fonts.MEDIUM.getWidth("Pain", 7.5F) + 6.0F;
+       w += 4.0F;
+       HudStyle.rockPanel(m, x, y, w, h, 1.0F);
+       float pulse = aurora ? 0.82F + 0.18F * (float)Math.sin((float)(System.currentTimeMillis() % 600000L) / 1000.0F * 2.4F) : 1.0F;
+       ColorRGBA c1 = aurora ? HudStyle.aurora1(pulse) : theme.getColor();
+       ColorRGBA c2 = aurora ? HudStyle.aurora2(pulse) : theme.getSecondColor();
+       ColorRGBA iconColor = aurora ? HudStyle.aurora1(1.0F) : theme.getColor();
+       if (aurora) {
+          DrawUtil.drawShadow(m, x + logoX - 1.0F, y + logoY - 1.0F, logoSize + 2.0F, logoSize + 2.0F, 7.0F, BorderRadius.all(logoSize / 2.0F + 1.0F), c1.withAlpha(75.0F * pulse));
+       }
+       DrawUtil.drawTexture(m, tech.pain.Pain.id("textures/badge/forgotten_logo.png"), x + logoX, y + logoY, logoSize, logoSize, tech.pain.utility.render.display.base.Gradient.of(c1, c2, c1, c2));
+       float cx = x + (aurora ? 7.0F + logoSize + 3.0F : 18.5F);
+       if (aurora) {
+          ctx.drawText(Fonts.LOGO.getFont(textSize), "forgotten", cx, y + 5.5F, tech.pain.utility.render.display.base.Gradient.of(HudStyle.aurora1(1.0F), HudStyle.aurora2(1.0F), HudStyle.aurora2(1.0F), HudStyle.aurora1(1.0F)));
+       } else {
+          ctx.drawText(Fonts.LOGO.getFont(textSize), "forgotten", cx, y + 3.9F, new ColorRGBA(255, 255, 255, 255));
+       }
+       cx += Fonts.LOGO.getWidth("forgotten", textSize) + logoGap;
 
-      for (int i = 0; i < parts.length; ++i) {
-         DrawUtil.drawRoundedRect(m, cx, y + 4.5F, 0.5F, 8.0F, BorderRadius.ZERO, new ColorRGBA(255, 255, 255, 30));
-         cx += 5.0F;
-         ctx.drawText(Fonts.ICONS2.getFont(6.0F), icons[i], cx, y + 5.75F, theme.getColor());
-         cx += 9.0F;
-         ctx.drawText(Fonts.REGULAR.getFont(7.0F), parts[i], cx, y + 5.25F, new ColorRGBA(235, 235, 240, 235));
-         cx += Fonts.REGULAR.getWidth(parts[i], 7.0F) + 4.0F;
-      }
+       for (int i = 0; i < parts.length; ++i) {
+          DrawUtil.drawRoundedRect(m, cx, y + 4.5F + vOff, 0.5F, 8.0F, BorderRadius.ZERO, new ColorRGBA(255, 255, 255, 30));
+          cx += 5.0F;
+          if (aurora) {
+             DrawUtil.drawShadow(m, cx - 1.5F, y + 4.5F + vOff, 9.0F, 9.0F, 4.0F, BorderRadius.all(4.0F), iconColor.withAlpha(28.0F));
+          }
+          ctx.drawText(Fonts.ICONS2.getFont(6.0F), icons[i], cx, y + 5.75F + vOff, iconColor);
+          cx += 9.0F;
+          ctx.drawText(Fonts.REGULAR.getFont(7.0F), parts[i], cx, y + 5.25F + vOff, new ColorRGBA(235, 235, 240, 235));
+          cx += Fonts.REGULAR.getWidth(parts[i], 7.0F) + 4.0F;
+       }
 
       float totalH = h;
       this.width = w;
@@ -154,7 +174,7 @@ public class WatermarkComponent extends DraggableHudElement {
 
       this.islandMusic += ((lyricMode ? 1.0F : 0.0F) - this.islandMusic) * Math.min(1.0F, dt * 9.0F);
       String fps = mc.getCurrentFps() + " fps";
-      float nameW = Fonts.MEDIUM.getWidth("Pain", 7.5F);
+      float nameW = Fonts.LOGO.getWidth("forgotten", 7.5F);
       float fpsW = Fonts.REGULAR.getWidth(fps, 7.0F);
       float idleW = 9.0F + 9.0F + 3.0F + nameW + 7.0F + 3.0F + 4.0F + fpsW + 10.0F;
       float idleH = 17.0F;
@@ -185,9 +205,9 @@ public class WatermarkComponent extends DraggableHudElement {
       if (idleA > 0.03F) {
          float ix = cx - idleW / 2.0F + 9.0F;
          float ty = y + h / 2.0F;
-         ctx.drawText(Fonts.ICONS.getFont(8.0F), "B", ix, ty - 4.0F, tech.pain.utility.render.display.base.Gradient.of(c1.withAlpha(255.0F * idleA), c2.withAlpha(255.0F * idleA), c1.withAlpha(255.0F * idleA), c2.withAlpha(255.0F * idleA)));
+         DrawUtil.drawTexture(m, tech.pain.Pain.id("textures/badge/forgotten_logo.png"), ix, ty - 4.5F, 8.0F, 8.0F, tech.pain.utility.render.display.base.Gradient.of(c1.withAlpha(255.0F * idleA), c2.withAlpha(255.0F * idleA), c1.withAlpha(255.0F * idleA), c2.withAlpha(255.0F * idleA)));
          ix += 12.0F;
-         ctx.drawText(Fonts.MEDIUM.getFont(7.5F), "Pain", ix, ty - 3.5F, new ColorRGBA(255, 255, 255, 255.0F * idleA));
+         ctx.drawText(Fonts.LOGO.getFont(7.5F), "forgotten", ix, ty - 3.5F, new ColorRGBA(255, 255, 255, 255.0F * idleA));
          ix += nameW + 7.0F;
          // зелёная точка-индикатор, как у активности на айфоне
          DrawUtil.drawRoundedRect(m, ix, ty - 1.5F, 3.0F, 3.0F, BorderRadius.all(1.5F), new ColorRGBA(60, 220, 110, 255.0F * idleA));

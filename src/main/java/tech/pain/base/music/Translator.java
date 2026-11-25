@@ -25,7 +25,7 @@ import java.util.concurrent.Executors;
 public final class Translator {
    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
    private static final ExecutorService POOL = Executors.newSingleThreadExecutor(r -> {
-      Thread t = new Thread(r, "Pain-Lyrics-Translate");
+      Thread t = new Thread(r, "Forgotten-Lyrics-Translate");
       t.setDaemon(true);
       return t;
    });

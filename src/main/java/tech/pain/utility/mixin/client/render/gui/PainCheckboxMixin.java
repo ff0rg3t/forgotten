@@ -17,7 +17,7 @@ public abstract class PainCheckboxMixin {
    private void pain$box(DrawContext context, Function<Identifier, RenderLayer> layers, Identifier sprite, int x, int y, int w, int h, int color) {
       CheckboxWidget self = (CheckboxWidget)(Object)this;
       float alpha = (float)(color >>> 24 & 255) / 255.0F;
-      if (!MenuStyle.painLook() || !MenuStyle.checkbox(context, x, y, Math.min(w, h), self.isChecked(), self.isHovered() || self.isFocused(), alpha)) {
+      if (!MenuStyle.forgottenLook() || !MenuStyle.checkbox(context, x, y, Math.min(w, h), self.isChecked(), self.isHovered() || self.isFocused(), alpha)) {
          context.drawGuiTexture(layers, sprite, x, y, w, h, color);
       }
    }

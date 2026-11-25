@@ -11,7 +11,7 @@ public class ThemeManager {
    private Theme currentTheme;
    private final List<Theme> themes = new ArrayList();
    private final Theme customTheme = new Theme("Custom", (new Color(255, 90, 160, 255)).getRGB(), (new Color(90, 120, 255, 255)).getRGB());
-   private final Theme defaultTheme = new Theme("Cyber Blue", (new Color(0, 200, 255, 255)).getRGB(), (new Color(10, 10, 20, 255)).getRGB());
+   private final Theme defaultTheme = new Theme("White-Black", (new Color(255, 255, 255, 255)).getRGB(), (new Color(0, 0, 0, 255)).getRGB());
 
    public ThemeManager() {
       this.initThemes();
@@ -23,7 +23,7 @@ public class ThemeManager {
       }
 
       this.themes.add(this.customTheme);
-      this.themes.addAll(List.of(new Theme[]{this.defaultTheme, new Theme("Violet Void", (new Color(180, 0, 255, 255)).getRGB(), (new Color(30, 0, 40, 255)).getRGB()), new Theme("Sunset", (new Color(255, 94, 0, 255)).getRGB(), (new Color(40, 20, 0, 255)).getRGB()), new Theme("Neon Green", (new Color(57, 255, 20, 255)).getRGB(), (new Color(10, 20, 10, 255)).getRGB()), new Theme("Abyss Blue", (new Color(0, 102, 204, 255)).getRGB(), (new Color(10, 10, 30, 255)).getRGB()), new Theme("Cotton Candy", (new Color(255, 182, 193, 255)).getRGB(), (new Color(240, 240, 255, 255)).getRGB()), new Theme("Sky Breeze", (new Color(135, 206, 250, 255)).getRGB(), (new Color(220, 240, 255, 255)).getRGB()), new Theme("Obsidian Glow", (new Color(200, 200, 255, 255)).getRGB(), (new Color(10, 10, 15, 230)).getRGB()), new Theme("Quantum Shift", (new Color(100, 255, 230, 255)).getRGB(), (new Color(0, 20, 25, 220)).getRGB()), new Theme("White-Black", (new Color(255, 255, 255, 255)).getRGB(), (new Color(0, 0, 0, 255)).getRGB()), new Theme("Peach Cream", (new Color(255, 218, 185, 255)).getRGB(), (new Color(255, 245, 235, 255)).getRGB()), new Theme("Mint Ice", (new Color(189, 255, 201, 255)).getRGB(), (new Color(230, 255, 240, 255)).getRGB()), new Theme("Lavender Fog", (new Color(200, 160, 255, 255)).getRGB(), (new Color(240, 230, 255, 255)).getRGB()), new Theme("Emerald", (new Color(80, 200, 120, 255)).getRGB(), (new Color(10, 30, 20, 255)).getRGB())}));
+      this.themes.addAll(List.of(new Theme[]{this.defaultTheme, new Theme("Violet Void", (new Color(180, 0, 255, 255)).getRGB(), (new Color(30, 0, 40, 255)).getRGB()), new Theme("Sunset", (new Color(255, 94, 0, 255)).getRGB(), (new Color(40, 20, 0, 255)).getRGB()), new Theme("Neon Green", (new Color(57, 255, 20, 255)).getRGB(), (new Color(10, 20, 10, 255)).getRGB()), new Theme("Abyss Blue", (new Color(0, 102, 204, 255)).getRGB(), (new Color(10, 10, 30, 255)).getRGB()), new Theme("Cotton Candy", (new Color(255, 182, 193, 255)).getRGB(), (new Color(240, 240, 255, 255)).getRGB()), new Theme("Sky Breeze", (new Color(135, 206, 250, 255)).getRGB(), (new Color(220, 240, 255, 255)).getRGB()), new Theme("Obsidian Glow", (new Color(200, 200, 255, 255)).getRGB(), (new Color(10, 10, 15, 230)).getRGB()), new Theme("Quantum Shift", (new Color(100, 255, 230, 255)).getRGB(), (new Color(0, 20, 25, 220)).getRGB()), new Theme("Peach Cream", (new Color(255, 218, 185, 255)).getRGB(), (new Color(255, 245, 235, 255)).getRGB()), new Theme("Mint Ice", (new Color(189, 255, 201, 255)).getRGB(), (new Color(230, 255, 240, 255)).getRGB()), new Theme("Lavender Fog", (new Color(200, 160, 255, 255)).getRGB(), (new Color(240, 230, 255, 255)).getRGB()), new Theme("Emerald", (new Color(80, 200, 120, 255)).getRGB(), (new Color(10, 30, 20, 255)).getRGB())}));
    }
 
    public Theme getCustomTheme() {

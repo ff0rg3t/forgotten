@@ -57,8 +57,8 @@ public class TargetHudComponent extends DraggableHudElement {
       }
    }
 
-   /** Таргет-худ в стиле Liquid Glass: стеклянная капсула, круглая голова в кольце здоровья, полоса-пилюля. */
-   private void renderGlass(CustomDrawContext ctx, LivingEntity target, float animation) {
+   /** Таргет-худ в стиле Liquid Glass или Test: капсула, круглая голова в кольце здоровья, полоса-пилюля. */
+   private void renderGlass(CustomDrawContext ctx, LivingEntity target, float animation, boolean glassMaterial) {
       net.minecraft.client.util.math.MatrixStack m = ctx.getMatrices();
       float width = 124.0F;
       float height = 40.0F;
@@ -91,7 +91,25 @@ public class TargetHudComponent extends DraggableHudElement {
       m.translate(posX + width / 2.0F, posY + height / 2.0F, 0.0F);
       m.scale(scale, scale, 1.0F);
       m.translate(-(posX + width / 2.0F), -(posY + height / 2.0F), 0.0F);
-      HudStyle.glass(m, posX, posY, width, height, BorderRadius.all(14.0F), a, true);
+      if (HudStyle.isDarkAlpha()) {
+         HudStyle.darkAlphaPanel(m, posX, posY, width, height, BorderRadius.all(6.0F), a);
+      } else if (HudStyle.isTestX()) {
+         HudStyle.testXPanel(m, posX, posY, width, height, a);
+      } else if (HudStyle.isGlance()) {
+         HudStyle.glancePanel(m, posX, posY, width, height, BorderRadius.all(14.0F), a, true);
+      } else if (HudStyle.isAurora()) {
+         HudStyle.auroraPanel(m, posX, posY, width, height, BorderRadius.all(14.0F), a, true);
+      } else if (glassMaterial) {
+         HudStyle.glass(m, posX, posY, width, height, BorderRadius.all(14.0F), a, true);
+      } else {
+         // материал «Test»: чёрная жидкость — край ползёт волной, блик скользит по панели
+         float sec = (float)(System.currentTimeMillis() % 3600000L) / 1000.0F;
+         DrawUtil.drawShadow(m, posX, posY, width, height, 16.0F, BorderRadius.all(14.0F), new ColorRGBA(0, 0, 0, 150.0F * a));
+         DrawUtil.drawLiquidPanel(m, posX, posY, width, height, BorderRadius.all(14.0F), sec,
+               new ColorRGBA(0, 0, 0, 238.0F * a),
+               theme.getColor().withAlpha((int)(165.0F * a)),
+               new ColorRGBA(255, 255, 255, (int)(70.0F * a)));
+      }
       Identifier skin = null;
 
       for (PlayerListEntry entry : mc.getNetworkHandler().getPlayerList()) {
@@ -108,7 +126,9 @@ public class TargetHudComponent extends DraggableHudElement {
       float head = 26.0F;
       float hx = posX + 7.0F;
       float hy = posY + 7.0F;
-      DrawUtil.drawShadow(m, hx, hy, head, head, 10.0F, BorderRadius.all(head / 2.0F), hpColor.withAlpha(90.0F * a));
+      if (!HudStyle.isDarkAlpha()) {
+         DrawUtil.drawShadow(m, hx, hy, head, head, 10.0F, BorderRadius.all(head / 2.0F), hpColor.withAlpha(90.0F * a));
+      }
       DrawUtil.drawRoundedRect(m, hx - 1.5F, hy - 1.5F, head + 3.0F, head + 3.0F, BorderRadius.all((head + 3.0F) / 2.0F), hpColor.withAlpha(230.0F * a));
       DrawUtil.drawPlayerHeadWithRoundedShader(m, skin, hx, hy, head, BorderRadius.all(head / 2.0F), ColorRGBA.WHITE.withAlpha(a * 255.0F));
       float tx = posX + 41.0F;
@@ -149,9 +169,9 @@ public class TargetHudComponent extends DraggableHudElement {
    }
 
    private void renderTargetHud(CustomDrawContext ctx, LivingEntity target, float animation) {
-      if (HudStyle.isGlass()) {
+      if (HudStyle.isGlass() || HudStyle.isGlance() || HudStyle.isAurora() || HudStyle.isDarkAlpha() || HudStyle.isTest() || HudStyle.isTestX()) {
          if (animation > 0.01F) {
-            this.renderGlass(ctx, target, animation);
+            this.renderGlass(ctx, target, animation, !HudStyle.isTest());
          }
 
          return;

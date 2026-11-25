@@ -17,7 +17,7 @@ import tech.pain.client.modules.api.setting.impl.BooleanSetting;
 @ModuleAnnotation(
    name = "DiscordRPC",
    category = Category.MISC,
-   description = "Статус в Discord: играешь в Pain Client, с лого, версией, ником и кнопками"
+   description = "Статус в Discord: играешь в Forgotten Client, с лого, версией, ником и кнопками"
 )
 public final class DiscordStatus extends Module {
    public static final DiscordStatus INSTANCE = new DiscordStatus();
@@ -73,7 +73,7 @@ public final class DiscordStatus extends Module {
 
    private DiscordRichPresence presence() {
       String version = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("pain").map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
-      DiscordRichPresence.Builder builder = new DiscordRichPresence.Builder().setStartTimestamp(this.started).setDetails("Pain v" + version).setLargeImage(LOGO_URL, "Pain Client");
+      DiscordRichPresence.Builder builder = new DiscordRichPresence.Builder().setStartTimestamp(this.started).setDetails("Forgotten v" + version).setLargeImage(LOGO_URL, "Forgotten Client");
       if (this.showNick.isEnabled()) {
          builder.setState("Ник » " + MinecraftClient.getInstance().getSession().getUsername());
       }

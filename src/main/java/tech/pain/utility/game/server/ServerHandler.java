@@ -90,7 +90,7 @@ public class ServerHandler implements IMinecraft {
       try {
          EventManager.register(this);
       } catch (Exception e) {
-         System.err.println("[Pain] Failed to register ServerHandler in EventManager: " + e.getMessage());
+         System.err.println("[Forgotten] Failed to register ServerHandler in EventManager: " + e.getMessage());
       }
    }
 

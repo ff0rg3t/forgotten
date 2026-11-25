@@ -19,7 +19,7 @@ public abstract class PainScreenBackdropMixin {
 
    @Inject(method = "renderInGameBackground", at = @At("HEAD"), cancellable = true, require = 0)
    private void pain$backdrop(DrawContext context, CallbackInfo ci) {
-      if (MenuStyle.painLook() && MenuStyle.inGameBackground(context, this.width, this.height)) {
+      if (MenuStyle.forgottenLook() && MenuStyle.inGameBackground(context, this.width, this.height)) {
          ci.cancel();
       }
    }

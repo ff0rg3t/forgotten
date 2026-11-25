@@ -22,6 +22,12 @@ public class RotationComponent implements IClient {
    private int currentTimeout;
    private int idleTicks;
    private Rotation targetRotation;
+   // что реально улетело в последнем move-пакете: Grim клики обрабатывает именно с этими углами
+   public static float sentYaw;
+   public static float sentPitch;
+   public static double sentX;
+   public static double sentY;
+   public static double sentZ;
 
    public RotationComponent() {
       this.currentTask = RotationComponent.RotationTask.IDLE;

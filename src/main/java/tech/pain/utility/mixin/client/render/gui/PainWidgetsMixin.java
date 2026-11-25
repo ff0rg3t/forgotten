@@ -16,7 +16,7 @@ public abstract class PainWidgetsMixin {
    @Redirect(method = "renderWidget", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/DrawContext;drawGuiTexture(Ljava/util/function/Function;Lnet/minecraft/util/Identifier;IIII)V"), require = 0)
    private void pain$field(DrawContext context, Function<Identifier, RenderLayer> layers, Identifier sprite, int x, int y, int w, int h) {
       TextFieldWidget self = (TextFieldWidget)(Object)this;
-      if (!MenuStyle.painLook() || !MenuStyle.textField(context, x, y, w, h, self.isFocused())) {
+      if (!MenuStyle.forgottenLook() || !MenuStyle.textField(context, x, y, w, h, self.isFocused())) {
          context.drawGuiTexture(layers, sprite, x, y, w, h);
       }
    }

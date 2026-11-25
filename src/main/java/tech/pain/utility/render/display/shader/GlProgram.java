@@ -38,10 +38,14 @@ public class GlProgram implements IMinecraft {
 
    public ShaderProgram use() {
       if (this.backingProgram == null) {
-         System.err.println("[Pain] Warning: Shader program not loaded, cannot use: " + this.programKey);
+         System.err.println("[Forgotten] Warning: Shader program not loaded, cannot use: " + this.programKey);
          return null;
       }
       return RenderSystem.setShader(this.programKey);
+   }
+
+   public boolean isLoaded() {
+      return this.backingProgram != null;
    }
 
    protected void setup() {
@@ -49,7 +53,7 @@ public class GlProgram implements IMinecraft {
 
    public GlUniform findUniform(String name) {
       if (this.backingProgram == null) {
-         System.err.println("[Pain] Warning: Shader program not loaded, cannot find uniform: " + name);
+         System.err.println("[Forgotten] Warning: Shader program not loaded, cannot find uniform: " + name);
          return null;
       }
       return (GlUniform)((ShaderProgramAccessor)this.backingProgram).getUniformsByName().get(name);

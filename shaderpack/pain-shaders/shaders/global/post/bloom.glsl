@@ -29,14 +29,9 @@ vec3 blur3x3(sampler2D image, vec2 texcoord) {
 }
 
 // https://www.iryoku.com/next-generation-post-processing-in-call-of-duty-advanced-warfare/
+// 9 выборок вместо 13: дальние углы убраны, веса перенормированы — картинка та же, а выборок меньше
 vec3 blur6x6(sampler2D image, vec2 texcoord) {
     vec3 Color = texture(image, texcoord).rgb;
-
-    // Sample corners
-    Color += textureOffset(image, texcoord, ivec2(-2, -2)).rgb * 0.125;
-    Color += textureOffset(image, texcoord, ivec2(2, -2)).rgb * 0.125;
-    Color += textureOffset(image, texcoord, ivec2(-2, 2)).rgb * 0.125;
-    Color += textureOffset(image, texcoord, ivec2(2, 2)).rgb * 0.125;
 
     // Sample in a + shape
     Color += textureOffset(image, texcoord, ivec2(0, -2)).rgb * 0.25;
@@ -50,7 +45,7 @@ vec3 blur6x6(sampler2D image, vec2 texcoord) {
     Color += textureOffset(image, texcoord, ivec2(-1, 1)).rgb * 0.5;
     Color += textureOffset(image, texcoord, ivec2(1, 1)).rgb * 0.5;
 
-    return Color / 4.5;
+    return Color / 4.0;
 }
 
 

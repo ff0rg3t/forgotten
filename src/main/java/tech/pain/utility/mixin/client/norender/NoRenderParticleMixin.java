@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import tech.pain.client.modules.impl.render.NoRender;
+import tech.pain.client.modules.impl.render.Optim;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleType;
@@ -16,10 +17,15 @@ import net.minecraft.particle.ParticleTypes;
 public abstract class NoRenderParticleMixin {
    @Inject(method = "addParticle(Lnet/minecraft/particle/ParticleEffect;DDDDDD)Lnet/minecraft/client/particle/Particle;", at = @At("HEAD"), cancellable = true, require = 0)
    private void pain$filter(ParticleEffect effect, double x, double y, double z, double vx, double vy, double vz, CallbackInfoReturnable<Particle> cir) {
-      NoRender module = NoRender.INSTANCE;
-      if (!module.isEnabled()) {
-         return;
-      }
+       if (Optim.INSTANCE.shouldHideParticles()) {
+          cir.setReturnValue(null);
+          return;
+       }
+
+       NoRender module = NoRender.INSTANCE;
+       if (!module.isEnabled()) {
+          return;
+       }
 
       ParticleType<?> type = effect.getType();
       boolean explosion = type == ParticleTypes.EXPLOSION || type == ParticleTypes.EXPLOSION_EMITTER;
@@ -27,8 +33,8 @@ public abstract class NoRenderParticleMixin {
       // барьеры и блоки света показываются частицей-маркером
       boolean marker = type == ParticleTypes.BLOCK_MARKER;
       boolean block = type == ParticleTypes.BLOCK || type == ParticleTypes.BLOCK_CRUMBLE || type == ParticleTypes.FALLING_DUST;
-      if (module.hide("Все частицы")
-         || explosion && module.hide("Взрывы")
+        if (module.hide("Все частицы")
+          || explosion && module.hide("Взрывы")
          || potion && module.hide("Частицы зелий")
          || marker && module.hide("Барьеры")
          || block && module.hide("Частицы блоков")) {

@@ -28,7 +28,7 @@ public class RCTRepository implements IClient {
       try {
          EventManager.register(this);
       } catch (Exception e) {
-         System.err.println("[Pain] Failed to register RCTRepository in EventManager: " + e.getMessage());
+         System.err.println("[Forgotten] Failed to register RCTRepository in EventManager: " + e.getMessage());
       }
    }
 

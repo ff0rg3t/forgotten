@@ -8,11 +8,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import tech.pain.client.modules.impl.render.SkyShader;
 
 /** Модуль SkyShader: вместо ванильного неба рисуется свой купол с картинкой. */
-@Mixin({SkyRendering.class})
+@Mixin(value = {SkyRendering.class}, priority = 1500)
 public class SkyRenderingMixin {
+   private static int skyCalls;
+
    @Inject(method = {"renderSky"}, at = {@At("HEAD")}, cancellable = true)
    private void painSky(float red, float green, float blue, CallbackInfo ci) {
       if (SkyShader.INSTANCE.isEnabled()) {
+         if (skyCalls++ % 400 == 0) {
+            System.out.println("[Forgotten] небо: хук renderSky, вызов " + skyCalls);
+         }
+
          SkyShader.INSTANCE.drawDome();
          ci.cancel();
       }

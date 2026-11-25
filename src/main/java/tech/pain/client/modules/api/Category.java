@@ -8,7 +8,6 @@ public enum Category {
    PLAYER("Player", "2"),
    RENDER("Render", "3"),
    MISC("Misc", "4"),
-   SWARM("Swarm", "5"),
    THEMES("Themes", "G");
 
    private final String name;
@@ -31,6 +30,6 @@ public enum Category {
 
 
    private static Category[] $values() {
-      return new Category[]{COMBAT, MOVEMENT, PLAYER, RENDER, MISC, SWARM, THEMES};
+      return new Category[]{COMBAT, MOVEMENT, PLAYER, RENDER, MISC, THEMES};
    }
 }

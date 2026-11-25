@@ -55,7 +55,8 @@ public abstract class CameraMixin {
       EventCamera event = new EventCamera(false, 4.0F, new Rotation(this.field_18718, this.field_18717));
       EventManager.call(event);
       Rotation angle = new Rotation(this.field_18718, this.field_18717);
-      if (event.isCancelled() && focusedEntity instanceof ClientPlayerEntity) {
+      // SmoothCamera сам ставит камеру в TAIL update; ci.cancel() здесь оборвал бы его, поэтому пропускаем ветку
+      if (event.isCancelled() && focusedEntity instanceof ClientPlayerEntity && !tech.pain.client.modules.impl.render.SmoothCamera.INSTANCE.isEnabled()) {
          ClientPlayerEntity player = (ClientPlayerEntity)focusedEntity;
          if (!player.isSleeping() && thirdPerson) {
             float pitch = angle.getPitch();

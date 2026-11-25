@@ -4,9 +4,11 @@ import com.darkmagician6.eventapi.EventTarget;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.Identifier;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
@@ -25,6 +27,7 @@ import tech.pain.client.modules.api.Module;
 import tech.pain.client.modules.api.ModuleAnnotation;
 import tech.pain.client.modules.api.setting.impl.BooleanSetting;
 import tech.pain.client.modules.api.setting.impl.NumberSetting;
+import tech.pain.base.presence.PainPresence;
 import tech.pain.utility.math.MathUtil;
 import tech.pain.utility.math.ProjectionUtil;
 import tech.pain.utility.render.display.base.BorderRadius;
@@ -43,10 +46,10 @@ import tech.pain.utility.render.display.shader.DrawUtil;
 )
 public final class Nametags extends Module {
    public static final Nametags INSTANCE = new Nametags();
-   private final NumberSetting size = new NumberSetting("Размер", 7.0F, 5.0F, 12.0F, 0.5F);
-   private final NumberSetting range = new NumberSetting("Дальность показа", 128.0F, 8.0F, 256.0F, 4.0F);
+   private final NumberSetting size = new NumberSetting("Размер", 6.5F, 5.0F, 12.0F, 0.5F);
+   private final NumberSetting range = new NumberSetting("Дальность показа", 124.0F, 8.0F, 256.0F, 4.0F);
    private final BooleanSetting shrink = new BooleanSetting("Уменьшать вдали", true);
-   private final NumberSetting minScale = new NumberSetting("Мин. размер вдали", 0.6F, 0.3F, 1.0F, 0.05F, (java.util.function.Supplier<Boolean>)() -> this.shrink.isEnabled());
+   private final NumberSetting minScale = new NumberSetting("Мин. размер вдали", 1.0F, 0.3F, 1.0F, 0.05F, (java.util.function.Supplier<Boolean>)() -> this.shrink.isEnabled());
    private final BooleanSetting showHp = new BooleanSetting("Здоровье", true);
    private final BooleanSetting hpBar = new BooleanSetting("Полоска здоровья", true);
    private final BooleanSetting showDistance = new BooleanSetting("Расстояние", true);
@@ -56,11 +59,38 @@ public final class Nametags extends Module {
    private final BooleanSetting showPing = new BooleanSetting("Пинг", true);
    private final BooleanSetting showEnchants = new BooleanSetting("Зачарования над предметами", true, () -> this.showItems.isEnabled());
    private final BooleanSetting spread = new BooleanSetting("Раздвигать при наложении", true);
+   // одна настройка на всех: включил — видишь значки других, и тебя видно другим (ник уходит на сайт)
+   private final BooleanSetting painBadges = new BooleanSetting("Значки Forgotten (ник уходит на сайт)", true);
    // сдвиг тега вверх, чтобы не лез на соседний; сглаживается, чтобы теги не дёргались
+   private static final Identifier BADGE_LOGO = Identifier.of("pain", "textures/badge/forgotten_logo.png");
    private final Map<UUID, Float> lift = new HashMap<>();
    private final Map<UUID, Integer> totemPops = new HashMap<>();
+   // переиспользуемые списки: раньше на каждый кадр создавались новые (лишний GC)
+   private final List<PlayerEntity> players = new ArrayList<>();
+   private final List<TagInfo> tags = new ArrayList<>();
+   private final List<PlacedTag> placed = new ArrayList<>();
+   private final List<ItemStack> itemStacks = new ArrayList<>();
+
+   /** Данные тега без боксинга: раньше в списки клались Object[] на каждый кадр. */
+   private static final class TagInfo {
+      PlayerEntity player;
+      float x;
+      float y;
+      float scale;
+      float w;
+      float h;
+      float dist;
+   }
+
+   private static final class PlacedTag {
+      float x1;
+      float y1;
+      float x2;
+      float y2;
+   }
 
    private Nametags() {
+      this.setEnabled(true);
    }
 
    @EventTarget
@@ -83,10 +113,12 @@ public final class Nametags extends Module {
       CustomDrawContext ctx = event.getContext();
       MatrixStack m = ctx.getMatrices();
       float maxDist = this.range.getCurrent();
-      List<PlayerEntity> players = new ArrayList<>();
+      List<PlayerEntity> players = this.players;
+      players.clear();
 
       for (PlayerEntity player : mc.world.getPlayers()) {
-         if (player != mc.player && player.isAlive() && mc.player.distanceTo(player) <= maxDist) {
+         boolean self = player == mc.player && !mc.options.getPerspective().isFirstPerson();
+         if ((player != mc.player || self) && player.isAlive() && mc.player.distanceTo(player) <= maxDist) {
             players.add(player);
          }
       }
@@ -95,7 +127,8 @@ public final class Nametags extends Module {
       players.sort((a, b) -> Float.compare(mc.player.distanceTo(b), mc.player.distanceTo(a)));
 
       // раскладка: где тег стоит и сколько места занимает
-      List<Object[]> tags = new ArrayList<>();
+      List<TagInfo> tags = this.tags;
+      tags.clear();
 
       for (PlayerEntity player : players) {
          Vec3d feet = MathUtil.interpolate(player);
@@ -107,27 +140,36 @@ public final class Nametags extends Module {
          float dist = mc.player.distanceTo(player);
          float scale = this.shrink.isEnabled() ? MathHelper.lerp(MathHelper.clamp((dist - 6.0F) / Math.max(1.0F, maxDist * 0.5F - 6.0F), 0.0F, 1.0F), 1.0F, this.minScale.getCurrent()) : 1.0F;
          float[] size = this.measure(player, dist);
-         tags.add(new Object[]{player, (float)screen.x, (float)screen.y, scale, size[0] * scale, size[1] * scale, dist});
+         TagInfo info = new TagInfo();
+         info.player = player;
+         info.x = (float)screen.x;
+         info.y = (float)screen.y;
+         info.scale = scale;
+         info.w = size[0] * scale;
+         info.h = size[1] * scale;
+         info.dist = dist;
+         tags.add(info);
       }
 
       // ближние стоят на месте, дальние поднимаются над теми, на кого налезают
-      List<float[]> placed = new ArrayList<>();
+      List<PlacedTag> placed = this.placed;
+      placed.clear();
 
       for (int i = tags.size() - 1; i >= 0; --i) {
-         Object[] t = tags.get(i);
-         float tx = (Float)t[1];
-         float ty = (Float)t[2];
-         float tw = (Float)t[4];
-         float th = (Float)t[5];
+         TagInfo t = tags.get(i);
+         float tx = t.x;
+         float ty = t.y;
+         float tw = t.w;
+         float th = t.h;
          float target = 0.0F;
          if (this.spread.isEnabled()) {
             for (int guard = 0; guard < 8; ++guard) {
                boolean moved = false;
 
-               for (float[] r : placed) {
+               for (PlacedTag r : placed) {
                   float bottom = ty - target;
-                  if (tx - tw / 2.0F < r[2] && tx + tw / 2.0F > r[0] && bottom - th < r[3] && bottom > r[1]) {
-                     target += bottom - r[1] + 2.0F;
+                  if (tx - tw / 2.0F < r.x2 && tx + tw / 2.0F > r.x1 && bottom - th < r.y2 && bottom > r.y1) {
+                     target += bottom - r.y1 + 2.0F;
                      moved = true;
                   }
                }
@@ -138,23 +180,28 @@ public final class Nametags extends Module {
             }
          }
 
-         UUID id = ((PlayerEntity)t[0]).getUuid();
+         UUID id = t.player.getUuid();
          float shown = this.lift.getOrDefault(id, target);
          shown += (target - shown) * 0.3F;
          this.lift.put(id, shown);
-         t[2] = ty - shown;
-         placed.add(new float[]{tx - tw / 2.0F, ty - target - th, tx + tw / 2.0F, ty - target});
+         t.y = ty - shown;
+         PlacedTag pl = new PlacedTag();
+         pl.x1 = tx - tw / 2.0F;
+         pl.y1 = ty - target - th;
+         pl.x2 = tx + tw / 2.0F;
+         pl.y2 = ty - target;
+         placed.add(pl);
       }
 
       if (this.lift.size() > 64) {
          this.lift.clear();
       }
 
-      for (Object[] t : tags) {
+      for (TagInfo t : tags) {
          m.push();
-         m.translate((Float)t[1], (Float)t[2], 0.0F);
-         m.scale((Float)t[3], (Float)t[3], 1.0F);
-         this.drawTag(ctx, m, (PlayerEntity)t[0], (Float)t[6]);
+         m.translate(t.x, t.y, 0.0F);
+         m.scale(t.scale, t.scale, 1.0F);
+         this.drawTag(ctx, m, t.player, t.dist);
          m.pop();
       }
    }
@@ -184,11 +231,49 @@ public final class Nametags extends Module {
    }
 
    /** Плашка рисуется вокруг точки (0, 0): низ плашки стоит на ней, центр по горизонтали. */
+   /** Нужно ли отправлять свой ник на сайт значков. */
+   public boolean sendsPresence() {
+      return this.painBadges.isEnabled();
+   }
+
+   /** Значок над ником: у всех одинаковый PAIN — у себя и у тех, кто включил значки на сайте; иначе null. */
+   /** Цвет плашки: firrty — розовый, usr+arch — золотой, arch — #1793D1, остальные — тема. */
+   private ColorRGBA badgeColor(String name) {
+      String n = name.toLowerCase(Locale.ROOT);
+      if (n.contains("firrty")) {
+         return new ColorRGBA(255, 110, 200);
+      }
+
+      if (n.contains("usr") && n.contains("arch")) {
+         return new ColorRGBA(255, 190, 70);
+      }
+
+      if (n.contains("arch")) {
+         return new ColorRGBA(0x17, 0x93, 0xD1);
+      }
+
+      return Pain.getInstance().getThemeManager().getCurrentTheme().getColor();
+   }
+
+   private String badgeFor(String name) {
+      if (!this.painBadges.isEnabled()) {
+         return null;
+      }
+
+      if (mc.getSession() != null && name.equalsIgnoreCase(mc.getSession().getUsername())) {
+         return "PAIN";
+      }
+
+      return PainPresence.isPainUser(name) ? "PAIN" : null;
+   }
+
    private void drawTag(CustomDrawContext ctx, MatrixStack m, PlayerEntity player, float dist) {
       float fs = this.size.getCurrent();
       Font font = Fonts.MEDIUM.getFont(fs);
       Font small = Fonts.REGULAR.getFont(fs * 0.86F);
       String name = player.getName().getString();
+      String badge = this.badgeFor(name);
+      float badgeW = badge == null ? 0.0F : fs * 1.5F;
       boolean friend = Pain.getInstance().getFriendManager().isFriend(name);
       float hp = player.getHealth() + player.getAbsorptionAmount();
       float ratio = MathHelper.clamp(player.getHealth() / Math.max(1.0F, player.getMaxHealth()), 0.0F, 1.0F);
@@ -206,7 +291,7 @@ public final class Nametags extends Module {
       float distW = distText.isEmpty() ? 0.0F : small.width(distText);
       float popW = popText.isEmpty() ? 0.0F : font.width(popText);
       float pingW = pingText.isEmpty() ? 0.0F : small.width(pingText);
-      float w = pad * 2.0F + nameW + (hpW > 0.0F ? hpW + gap : 0.0F) + (distW > 0.0F ? distW + gap : 0.0F) + (pingW > 0.0F ? pingW + gap : 0.0F) + (popW > 0.0F ? popW + gap : 0.0F);
+      float w = pad * 2.0F + (badgeW > 0.0F ? badgeW + gap * 0.5F : 0.0F) + nameW + (hpW > 0.0F ? hpW + gap : 0.0F) + (distW > 0.0F ? distW + gap : 0.0F) + (pingW > 0.0F ? pingW + gap : 0.0F) + (popW > 0.0F ? popW + gap : 0.0F);
       float h = fs + pad * 1.25F;
       float x = -w / 2.0F;
       float y = -h;
@@ -224,6 +309,16 @@ public final class Nametags extends Module {
          DrawUtil.drawRoundedRect(m, cx - fs * 0.25F, y + (h - ph) / 2.0F, hpW, ph, BorderRadius.all(ph * 0.4F), hpColor.withAlpha(60.0F));
          ctx.drawText(font, hpText, cx - fs * 0.25F + (hpW - font.width(hpText)) / 2.0F, ty, hpColor);
          cx += hpW + gap - fs * 0.25F;
+      }
+
+      if (badge != null) {
+         // значок: плашка цвета по нику, внутри логотип Pain (белый, поэтому берётся цвет плашки)
+         float bh = fs * 0.92F;
+         float by = y + (h - bh) / 2.0F;
+         DrawUtil.drawRoundedRect(m, cx, by, badgeW, bh, BorderRadius.all(bh * 0.5F), this.badgeColor(name).withAlpha(235.0F));
+         float icon = bh * 0.74F;
+         ctx.drawTexture(BADGE_LOGO, cx + (badgeW - icon) / 2.0F, by + (bh - icon) / 2.0F, icon, icon, new ColorRGBA(255, 255, 255));
+         cx += badgeW + gap * 0.5F;
       }
 
       ctx.drawText(font, name, cx, ty, friend ? new ColorRGBA(130, 240, 165) : new ColorRGBA(248, 248, 252));
@@ -258,7 +353,8 @@ public final class Nametags extends Module {
 
    /** Ряд предметов над плашкой: правая рука, броня сверху вниз, левая рука. Пустые слоты пропускаются. */
    private void drawItems(CustomDrawContext ctx, MatrixStack m, PlayerEntity player, float bottom) {
-      List<ItemStack> stacks = new ArrayList<>();
+      List<ItemStack> stacks = this.itemStacks;
+      stacks.clear();
       EquipmentSlot[] order = new EquipmentSlot[]{EquipmentSlot.MAINHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND};
 
       for (EquipmentSlot slot : order) {

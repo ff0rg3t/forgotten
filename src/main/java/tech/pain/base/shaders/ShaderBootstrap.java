@@ -9,13 +9,13 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
 
 /**
- * Кладёт встроенный шейдерпак Pain Shaders в папку shaderpacks и, если Iris ещё ни разу не настраивали,
+ * Кладёт встроенный шейдерпак Forgotten Shaders в папку shaderpacks и, если Iris ещё ни разу не настраивали,
  * выбирает его по умолчанию. Работает до запуска игры, раньше самого Iris — он читает свой конфиг при старте.
  * Уже существующий конфиг Iris не трогаем: выбор игрока важнее.
  */
 public final class ShaderBootstrap implements PreLaunchEntrypoint {
-   public static final String PACK = "Pain Shaders.zip";
-   private static final String RESOURCE = "/assets/pain/shaderpack/PainShaders.zip";
+   public static final String PACK = "Forgotten Shaders.zip";
+   private static final String RESOURCE = "/assets/pain/shaderpack/ForgottenShaders.zip";
 
    @Override
    public void onPreLaunch() {
@@ -45,7 +45,7 @@ public final class ShaderBootstrap implements PreLaunchEntrypoint {
             Files.writeString(config, "enableShaders=true\nshaderPack=" + PACK + "\ndisableUpdateMessage=true\n", StandardCharsets.UTF_8);
          }
       } catch (Exception e) {
-         System.err.println("[Pain] Не удалось подготовить шейдерпак: " + e);
+         System.err.println("[Forgotten] Не удалось подготовить шейдерпак: " + e);
       }
    }
 }

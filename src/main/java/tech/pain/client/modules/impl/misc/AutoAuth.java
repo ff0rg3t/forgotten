@@ -29,7 +29,7 @@ public final class AutoAuth extends Module {
                return;
             }
 
-            // пароль не хранится в исходниках: берётся из файла Pain/autoauth.txt в папке игры
+            // пароль не хранится в исходниках: берётся из файла Forgotten/autoauth.txt в папке игры
             String password = this.password();
             if (password == null) {
                return;
@@ -46,10 +46,10 @@ public final class AutoAuth extends Module {
 
    private boolean warned;
 
-   /** Первая строка файла Pain/autoauth.txt; если файла нет — один раз подсказываем, куда его положить. */
+   /** Первая строка файла Forgotten/autoauth.txt; если файла нет — один раз подсказываем, куда его положить. */
    private String password() {
       try {
-         java.nio.file.Path file = mc.runDirectory.toPath().resolve("Pain").resolve("autoauth.txt");
+         java.nio.file.Path file = mc.runDirectory.toPath().resolve("Forgotten").resolve("autoauth.txt");
          if (java.nio.file.Files.exists(file)) {
             java.util.List<String> lines = java.nio.file.Files.readAllLines(file);
             String value = lines.isEmpty() ? "" : lines.get(0).trim();

@@ -61,7 +61,8 @@ vec4 get_clouds_volumetric(vec3 ViewPosN, vec3 PlayerPosN, vec3 SunGlare, float 
     const float CLOUD_EXTINCTION = 0.5;
     const float CLOUD_SCATTERING = CLOUD_EXTINCTION;
 
-    const int SAMPLE_COUNT = 12;
+    // число шагов по облаку задаётся опцией CLOUD_QUALITY: чем ниже, тем меньше выборок
+    const int SAMPLE_COUNT = max(3, 14 - CLOUD_QUALITY * 2);
     int SampleCount = int(((1 - PlayerPosN.y) * 0.75 + 0.25) * SAMPLE_COUNT + 1);
 
     vec3 StartPos = PLANE_BOTTOM / PlayerPosN.y * PlayerPosN; 
@@ -172,7 +173,7 @@ vec4 get_clouds_blocky_volumetric(vec3 ViewPosN, vec3 PlayerPosN, vec3 SunGlare,
 
     vec3 SunSamplePos = Pos;
     float SunT = 1;
-    for(int i = 1; i <= 6; i++) {
+    for(int i = 1; i <= 4; i++) {
         vec3 TexelPos;
         TexelPos.xz = fract(SunSamplePos.xz * CLOUD_SIZE * TextureSize);
         TexelPos.y = rescale(PLANE_BOTTOM, PLANE_TOP, SunSamplePos.y);

@@ -29,8 +29,8 @@ vec3 end_portal_shader(vec3 WorldPos, vec3 PlayerPosN, vec3 WorldNormal) {
     vec2 Wind = vec2(1, 1);
 
     Dir *= 0.2;
-    for(int i = 1; i <= 6; i++) {
-        Dir *= 1.75;
+    for(int i = 1; i <= 4; i++) {
+        Dir *= 2.05;
         Pos += Dir;
         StarColor *= StarColorChange;
         vec2 StarPos = floor(Pos * 15 + Wind * (frameTimeCounter + 100)) / 10000;

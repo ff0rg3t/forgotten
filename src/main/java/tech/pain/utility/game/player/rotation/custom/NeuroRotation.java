@@ -29,6 +29,11 @@ public class NeuroRotation extends RotationsSystem {
    private float lastPeak = 0.0F;
    private int sinceAttack = 999;
    private int lastTick;
+   // сглаженные дрожь и скорость: без скачков от тика к тику
+   private float smoothJitterYaw;
+   private float smoothJitterPitch;
+   private float smoothYawSpeed;
+   private float smoothPitchSpeed;
 
    public void notifyAttack() {
       this.sinceAttack = 0;
@@ -64,7 +69,8 @@ public class NeuroRotation extends RotationsSystem {
       float distance = (float)mc.player.getEyePos().distanceTo(target.getBoundingBox().getCenter());
       this.sinceAttack = Math.min(this.sinceAttack + 1, 999);
 
-      float[] move = NeuroManager.get().nextMove(yawErr, pitchErr, (float)Math.min(this.sinceAttack, 60));
+      // повтор записанных движений — только издалека: вблизи он перелетает туда-сюда
+      float[] move = Math.hypot((double)yawErr, (double)pitchErr) > 25.0 ? NeuroManager.get().nextMove(yawErr, pitchErr, (float)Math.min(this.sinceAttack, 60)) : null;
       if (move != null) {
          float replayYaw = cameraYaw + move[0];
          float replayPitch = MathHelper.clamp(cameraPitch + move[1], -90.0F, 90.0F);
@@ -94,13 +100,25 @@ public class NeuroRotation extends RotationsSystem {
          float styleYaw = (prediction.yawShake + prediction.yawLead * 0.16F + prediction.yawAccel * 0.05F) * styleScale * jitterScale;
          float stylePitch = (prediction.pitchShake + prediction.pitchLead * 0.16F + prediction.pitchAccel * 0.05F) * styleScale * jitterScale;
          float[] handJitter = NeuroManager.get().nextJitter((float)Math.hypot(appliedYaw, appliedPitch));
-         float jitterYaw = MathHelper.clamp(handJitter[0], -8.0F, 8.0F);
-         float jitterPitch = MathHelper.clamp(handJitter[1], -5.0F, 5.0F);
-         float yaw = baseYaw + styleYaw + jitterYaw;
-         float pitch = MathHelper.clamp(basePitch + stylePitch + jitterPitch, -90.0F, 90.0F);
-         float peakBoost = prediction.peak * 18.0F;
-         float yawSpeed = MathHelper.clamp(Math.max(prediction.yawSpeed, Math.abs(aimYawDelta) * 0.6F) + peakBoost, 0.0F, 80.0F);
-         float pitchSpeed = MathHelper.clamp(Math.max(prediction.pitchSpeed, Math.abs(aimPitchDelta) * 0.03F) + peakBoost * 0.4F, 0.0F, 11.0F);
+         // дрожь сглажена между тиками — без рывков
+         this.smoothJitterYaw += (handJitter[0] - this.smoothJitterYaw) * 0.25F;
+         this.smoothJitterPitch += (handJitter[1] - this.smoothJitterPitch) * 0.25F;
+         // угловой размер хитбокса: «человеческие» отклонения не должны уводить прицел за его край
+         Box box = target.getBoundingBox();
+         float halfYaw = (float)Math.toDegrees(Math.atan2(box.getLengthX() * 0.5, Math.max(0.5, (double)distance)));
+         float halfPitch = (float)Math.toDegrees(Math.atan2(box.getLengthY() * 0.5, Math.max(0.5, (double)distance)));
+         float offYaw = MathHelper.clamp(styleYaw + this.smoothJitterYaw, -halfYaw * 0.55F, halfYaw * 0.55F);
+         float offPitch = MathHelper.clamp(stylePitch + this.smoothJitterPitch, -halfPitch * 0.45F, halfPitch * 0.45F);
+         float yaw = baseYaw + offYaw;
+         float pitch = MathHelper.clamp(basePitch + offPitch, -90.0F, 90.0F);
+         // обе оси догоняют цель за пару тиков; скорость меняется плавно, без пиков
+         float peakBoost = Math.min(prediction.peak * 18.0F, 6.0F);
+         float wantYaw = MathHelper.clamp(Math.max(prediction.yawSpeed, Math.abs(aimYawDelta) * 0.55F) + peakBoost, 2.0F, 80.0F);
+         float wantPitch = MathHelper.clamp(Math.max(prediction.pitchSpeed, Math.abs(aimPitchDelta) * 0.55F) + peakBoost * 0.4F, 1.5F, 45.0F);
+         this.smoothYawSpeed += (wantYaw - this.smoothYawSpeed) * 0.5F;
+         this.smoothPitchSpeed += (wantPitch - this.smoothPitchSpeed) * 0.5F;
+         float yawSpeed = Math.max(this.smoothYawSpeed, Math.abs(aimYawDelta) * 0.35F);
+         float pitchSpeed = Math.max(this.smoothPitchSpeed, Math.abs(aimPitchDelta) * 0.35F);
          RotationComponent.update(new Rotation(yaw, pitch), yawSpeed, pitchSpeed, 360.0F, 360.0F, randInt(3, 5), 2, false);
       }
 

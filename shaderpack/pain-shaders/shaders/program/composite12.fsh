@@ -17,5 +17,9 @@ vec3 chromatic_aberration(vec2 texcoord) {
 layout(location = 0) out vec4 Color;
 
 void main() {
-    Color = vec4(chromatic_aberration(texcoord), 1);
+    #if CA_STRENGTH <= 0.0
+        Color = textureLod(colortex0, texcoord, 0);
+    #else
+        Color = vec4(chromatic_aberration(texcoord), 1);
+    #endif
 }

@@ -75,7 +75,7 @@ public class HootBarComponent extends DraggableHudElement {
             DrawUtil.drawBlurHud(ctx.getMatrices(), xSlot, posY, this.height, this.height, 21.0F, BorderRadius.all(4.0F), ColorRGBA.WHITE);
             ctx.drawRoundedRect(xSlot, posY, this.height, this.height, BorderRadius.all(4.0F), theme.getForegroundColor());
             ctx.drawRoundedBorder(xSlot, posY, this.height, this.height, 0.1F, BorderRadius.all(4.0F), theme.getForegroundStroke());
-            DrawUtil.drawRoundedCorner(ctx.getMatrices(), posX - this.height - 12.0F, posY, this.height, this.height, 0.1F, 15.0F, theme.getColor(), BorderRadius.all(4.0F));
+            DrawUtil.drawRoundedCorner(ctx.getMatrices(), posX - this.height - 12.0F, posY, this.height, this.height, 0.1F, 15.0F, HudStyle.accent(), BorderRadius.all(4.0F));
             ctx.pushMatrix();
             ctx.getMatrices().translate((double)xSlot + 5.6D, (double)posY + 5.6D, 1.0D);
             ctx.getMatrices().scale(0.8F, 0.8F, 0.8F);
@@ -100,7 +100,7 @@ public class HootBarComponent extends DraggableHudElement {
          }
 
          ctx.drawRoundedBorder(this.x, this.y, this.width, 24.0F, 0.1F, BorderRadius.all(4.0F), theme.getForegroundStroke());
-         DrawUtil.drawRoundedCorner(ctx.getMatrices(), this.x, this.y, this.width, 24.0F, 0.1F, 15.0F, theme.getColor(), BorderRadius.all(4.0F));
+         DrawUtil.drawRoundedCorner(ctx.getMatrices(), this.x, this.y, this.width, 24.0F, 0.1F, 15.0F, HudStyle.accent(), BorderRadius.all(4.0F));
       } else {
          if (mc.interactionManager.hasStatusBars()) {
             ctx.pushMatrix();
@@ -126,7 +126,7 @@ public class HootBarComponent extends DraggableHudElement {
                DrawUtil.drawBlurHud(ctx.getMatrices(), xSlot, posY, this.height, this.height, 21.0F, BorderRadius.all(4.0F), ColorRGBA.WHITE);
                ctx.drawRoundedRect(xSlot, posY, this.height, this.height, BorderRadius.all(4.0F), theme.getForegroundColor());
                ctx.drawRoundedBorder(xSlot, posY, this.height, this.height, 0.1F, BorderRadius.all(4.0F), theme.getForegroundStroke());
-               DrawUtil.drawRoundedCorner(ctx.getMatrices(), posX - this.height - 12.0F, posY, this.height, this.height, 0.1F, 15.0F, theme.getColor(), BorderRadius.all(4.0F));
+               DrawUtil.drawRoundedCorner(ctx.getMatrices(), posX - this.height - 12.0F, posY, this.height, this.height, 0.1F, 15.0F, HudStyle.accent(), BorderRadius.all(4.0F));
                ctx.pushMatrix();
                ctx.getMatrices().translate((double)xSlot + 5.6D, (double)posY + 5.6D, 1.0D);
                ctx.getMatrices().scale(0.8F, 0.8F, 0.8F);

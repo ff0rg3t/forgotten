@@ -28,7 +28,7 @@ public final class AltManager {
    }
 
    private static Path file() {
-      return MinecraftClient.getInstance().runDirectory.toPath().resolve("Pain").resolve("alts.json");
+      return MinecraftClient.getInstance().runDirectory.toPath().resolve("Forgotten").resolve("alts.json");
    }
 
    public static synchronized List<String> accounts() {

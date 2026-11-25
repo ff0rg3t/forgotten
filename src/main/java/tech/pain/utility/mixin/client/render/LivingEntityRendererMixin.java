@@ -57,7 +57,7 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, S extend
    private void renderModelHook(EntityModel<?> instance, MatrixStack matrixStack, VertexConsumer vertexConsumer, int i, int j, int l, @Local(ordinal = 0,argsOnly = true) LivingEntityRenderState renderState) {
       EventEntityColor event = new EventEntityColor(l, renderState);
       EventManager.call(event);
-      instance.render(matrixStack, vertexConsumer, i, j, event.getColor());
+      instance.render(matrixStack, tech.pain.client.modules.impl.render.Chams.INSTANCE.consumerFor(renderState, vertexConsumer), i, j, event.getColor());
    }
 
    @org.spongepowered.asm.mixin.injection.Inject(

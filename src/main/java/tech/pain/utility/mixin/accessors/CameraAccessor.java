@@ -11,4 +11,10 @@ public interface CameraAccessor {
 
    @Invoker("clipToSpace")
    float setClipToSpace(float var1);
+
+   @Invoker("setPos")
+   void pain$setPos(double x, double y, double z);
+
+   @org.spongepowered.asm.mixin.gen.Accessor("thirdPerson")
+   void pain$setThirdPerson(boolean thirdPerson);
 }

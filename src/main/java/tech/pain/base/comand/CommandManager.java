@@ -41,6 +41,7 @@ public class CommandManager {
       this.registerCommand(new NeuroCommand());
       this.registerCommand(new tech.pain.base.comand.impl.ChatLyricsCommand());
       this.registerCommand(new tech.pain.base.comand.impl.WardenCommand());
+      this.registerCommand(new tech.pain.base.comand.impl.EasterEggCommand());
    }
 
    public void registerCommand(CommandAbstract command) {

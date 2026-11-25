@@ -99,6 +99,8 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
 
    }
 
+   
+
    @Inject(
       method = {"pushOutOfBlocks"},
       at = {@At("HEAD")},
@@ -172,6 +174,12 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
             this.event.setCancelled(false);
             return;
          }
+
+         tech.pain.utility.component.RotationComponent.sentYaw = this.event.getYaw();
+         tech.pain.utility.component.RotationComponent.sentPitch = this.event.getPitch();
+         tech.pain.utility.component.RotationComponent.sentX = this.getX();
+         tech.pain.utility.component.RotationComponent.sentY = this.getY();
+         tech.pain.utility.component.RotationComponent.sentZ = this.getZ();
 
          double d = this.getX() - this.field_3926;
          double e = this.getY() - this.field_3940;

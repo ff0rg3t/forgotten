@@ -11,7 +11,11 @@ noperspective in vec2 texcoord;
 layout(location = 0) out vec4 Color;
 
 void main() {
-	Color.rgb = blur6x6(colortex0, texcoord).rgb;
+	    #ifdef BLOOM
+    Color.rgb = blur6x6(colortex0, texcoord).rgb;
+    #else
+    Color.rgb = vec3(0.0);
+    #endif
 
     #ifndef DEBUG_DISABLE_NAN_PREVENTION
 	if(any(isnan(Color.rgb))) {

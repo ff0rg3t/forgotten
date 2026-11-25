@@ -53,7 +53,7 @@ public final class PainMcp {
                return;
             }
          }
-      }, "Pain-MCP");
+      }, "Forgotten-MCP");
       waiter.setDaemon(true);
       waiter.start();
    }
@@ -80,7 +80,7 @@ public final class PainMcp {
    private static JsonElement info() {
       MinecraftClient mc = MinecraftClient.getInstance();
       JsonObject o = new JsonObject();
-      o.addProperty("client", "Pain");
+      o.addProperty("client", "Forgotten");
       o.addProperty("version", FabricLoader.getInstance().getModContainer("pain").map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("?"));
       int enabled = 0;
 

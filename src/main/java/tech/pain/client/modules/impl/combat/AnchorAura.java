@@ -27,6 +27,7 @@ import tech.pain.client.modules.api.setting.impl.MultiBooleanSetting;
 import tech.pain.client.modules.api.setting.impl.NumberSetting;
 import tech.pain.utility.component.RotationComponent;
 import tech.pain.utility.game.player.RaytracingUtil;
+import tech.pain.utility.game.player.rotation.HumanAim;
 import tech.pain.utility.game.player.rotation.Rotation;
 import tech.pain.utility.game.player.rotation.RotationUtil;
 import tech.pain.utility.math.Timer;
@@ -40,14 +41,23 @@ public final class AnchorAura extends Module {
    public static final AnchorAura INSTANCE = new AnchorAura();
    private static final float PLACE_ANGLE_TOLERANCE = 30.0F;
    private static final float POWER = 5.0F;
+   // «Человек»: настоящая камера, движения как у мыши, клик только когда прицел реально на якоре/грани
+   private final tech.pain.client.modules.api.setting.impl.ModeSetting mode = new tech.pain.client.modules.api.setting.impl.ModeSetting("Режим", "Человек", "Обычный");
+   private final NumberSetting hCps = new NumberSetting("КПС", 11.0F, 4.0F, 100.0F, 0.5F, (java.util.function.Supplier<Boolean>)() -> this.human());
+   private final NumberSetting hReaction = new NumberSetting("Реакция на цель (мс)", 50.0F, 0.0F, 400.0F, 5.0F, (java.util.function.Supplier<Boolean>)() -> this.human());
+   private final NumberSetting hAimSpeed = new NumberSetting("Скорость руки (°/с)", 650.0F, 100.0F, 1500.0F, 10.0F, (java.util.function.Supplier<Boolean>)() -> this.human());
+   private final NumberSetting hTremor = new NumberSetting("Дрожание руки", 0.4F, 0.0F, 2.0F, 0.05F, (java.util.function.Supplier<Boolean>)() -> this.human());
+   private final NumberSetting hOvershoot = new NumberSetting("Перелёт (%)", 6.0F, 0.0F, 30.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.human());
+   private final NumberSetting hSwapDelay = new NumberSetting("Смена слота (мс)", 70.0F, 0.0F, 300.0F, 5.0F, (java.util.function.Supplier<Boolean>)() -> this.human());
+   private final tech.pain.client.modules.api.setting.impl.BooleanSetting hPreAim = new tech.pain.client.modules.api.setting.impl.BooleanSetting("Преднаводка", true, () -> this.human());
 
    private final NumberSetting targetRange = new NumberSetting("Дистанция цели", 10.0F, 3.0F, 16.0F, 0.5F);
    private final NumberSetting placeRange = new NumberSetting("Дист. установки", 4.5F, 1.0F, 6.0F, 0.1F);
    private final NumberSetting hitRange = new NumberSetting("Дист. подрыва", 4.5F, 2.0F, 6.0F, 0.1F);
    private final NumberSetting minDamage = new NumberSetting("Мин. урон", 5.0F, 0.5F, 20.0F, 0.5F);
    private final NumberSetting maxSelfDamage = new NumberSetting("Макс. самоурон", 9.0F, 0.5F, 20.0F, 0.5F);
-   private final NumberSetting actionDelay = new NumberSetting("Задержка", 0.0F, 0.0F, 1000.0F, 10.0F);
-   private final NumberSetting rotSpeed = new NumberSetting("Скорость поворота", 180.0F, 20.0F, 360.0F, 5.0F);
+   private final NumberSetting actionDelay = new NumberSetting("Задержка", 0.0F, 0.0F, 1000.0F, 10.0F, (java.util.function.Supplier<Boolean>)() -> !this.human());
+   private final NumberSetting rotSpeed = new NumberSetting("Скорость поворота", 180.0F, 20.0F, 360.0F, 5.0F, (java.util.function.Supplier<Boolean>)() -> !this.human());
    private final MultiBooleanSetting targets = new MultiBooleanSetting(
       "Цели",
       new MultiBooleanSetting.Value("Игроки", true),
@@ -80,12 +90,15 @@ public final class AnchorAura extends Module {
          }
 
          if (RespawnAnchorBlock.isNether(mc.world)) {
+            this.aim.set(null);
             this.debug("в этом измерении якорь не взрывается (Nether)");
             return;
          }
 
          this.currentTarget = this.findTarget();
-         if (this.currentTarget == null) {
+         if (this.human()) {
+            this.humanTick();
+         } else if (this.currentTarget == null) {
             this.debug("нет цели");
          } else if (this.actionTimer.finished((long)this.actionDelay.getCurrent())) {
             if (!this.handleExistingAnchor()) {
@@ -321,25 +334,7 @@ public final class AnchorAura extends Module {
    }
 
    private static float explosionDamage(LivingEntity target, Vec3d explosion) {
-      Vec3d center = target.getBoundingBox().getCenter();
-      double radius = 2.0D * (double)POWER;
-      double dist = center.distanceTo(explosion);
-      if (dist >= radius) {
-         return 0.0F;
-      } else {
-         double impact = (1.0D - dist / radius) * (double)exposure(explosion, center);
-         double raw = (impact * impact + impact) / 2.0D * 7.0D * (double)POWER * 2.0D + 1.0D;
-         float armor = (float)target.getArmor();
-         float toughness = (float)target.getAttributeValue(EntityAttributes.ARMOR_TOUGHNESS);
-         float f = 2.0F + toughness / 4.0F;
-         float clamped = MathHelper.clamp(armor - (float)raw / f, armor * 0.2F, 20.0F);
-         return (float)raw * (1.0F - clamped / 25.0F);
-      }
-   }
-
-   private static float exposure(Vec3d explosion, Vec3d center) {
-      BlockHitResult result = RaytracingUtil.raycast(explosion, center, ShapeType.COLLIDER);
-      return result == null || result.getType() == Type.MISS ? 1.0F : 0.7F;
+      return tech.pain.utility.game.player.ExplosionUtil.damage(target, explosion, POWER);
    }
 
    private void debug(String message) {
@@ -353,5 +348,239 @@ public final class AnchorAura extends Module {
       super.onDisable();
       this.currentTarget = null;
       this.restoreSlot = -1;
+      this.aim.reset();
+      this.hLastTarget = null;
+   }
+
+   // ---------------- режим «Человек» ----------------
+   private final HumanAim aim = new HumanAim();
+   private LivingEntity hLastTarget;
+   private long hEngageAt;
+   private long hNextClick;
+   private long hSwapAt;
+   private int hSwapSlot = -1;
+
+   private boolean human() {
+      return this.mode.is("Человек");
+   }
+
+   /** Якорь рядом, до которого дотягивается рука, который виден и бьёт цель достаточно сильно. */
+   private BlockPos humanAnchor() {
+      double reach = Math.min(mc.player.getBlockInteractionRange(), (double)this.hitRange.getCurrent());
+      int r = MathHelper.ceil(reach) + 1;
+      BlockPos from = mc.player.getBlockPos();
+      Vec3d eye = mc.player.getEyePos();
+      BlockPos best = null;
+      float bestScore = -Float.MAX_VALUE;
+
+      for (BlockPos pos : BlockPos.iterate(from.add(-r, -3, -r), from.add(r, 3, r))) {
+         if (!mc.world.getBlockState(pos).isOf(Blocks.RESPAWN_ANCHOR)) {
+            continue;
+         }
+
+         BlockPos anchor = pos.toImmutable();
+         Vec3d center = Vec3d.ofCenter(anchor);
+         if (eye.distanceTo(center) > reach || !HumanAim.clickable(anchor, center)) {
+            continue;
+         }
+
+         if (!this.selfDamageAllowed(explosionDamage(mc.player, center))) {
+            continue;
+         }
+
+         float damage = explosionDamage(this.currentTarget, center);
+         if (damage < this.minDamage.getCurrent()) {
+            continue;
+         }
+
+         float score = damage - HumanAim.lookDelta(center) * 0.03F;
+         if (score > bestScore) {
+            best = anchor;
+            bestScore = score;
+         }
+      }
+
+      return best;
+   }
+
+   /** Куда поставить новый якорь: свободная клетка, грань соседа видна и в досягаемости. */
+   private BlockPos humanSpot() {
+      LivingEntity target = this.currentTarget;
+      double reach = Math.min(mc.player.getBlockInteractionRange(), (double)this.placeRange.getCurrent());
+      int r = MathHelper.ceil(reach) + 1;
+      BlockPos from = mc.player.getBlockPos();
+      Vec3d eye = mc.player.getEyePos();
+      BlockPos best = null;
+      float bestScore = -Float.MAX_VALUE;
+
+      for (BlockPos pos : BlockPos.iterate(from.add(-r, -3, -r), from.add(r, 2, r))) {
+         BlockPos spot = pos.toImmutable();
+         BlockState state = mc.world.getBlockState(spot);
+         if (!state.isAir() && !state.isReplaceable()) {
+            continue;
+         }
+
+         Vec3d center = Vec3d.ofCenter(spot);
+         if (target.getPos().distanceTo(center) > 5.0 || eye.distanceTo(center) > reach + 0.5) {
+            continue;
+         }
+
+         // клетку не должен занимать ни я, ни цель — иначе блок не встанет
+         if (!mc.world.canPlace(Blocks.RESPAWN_ANCHOR.getDefaultState(), spot, net.minecraft.block.ShapeContext.absent())) {
+            continue;
+         }
+
+         BlockHitResult hit = tech.pain.utility.game.player.PlaceUtil.getPlaceResult(spot);
+         if (hit == null) {
+            continue;
+         }
+
+         Vec3d click = HumanAim.facePoint(hit, Vec3d.ZERO);
+         if (eye.distanceTo(click) > reach || !HumanAim.clickable(hit.getBlockPos(), click)) {
+            continue;
+         }
+
+         if (!this.selfDamageAllowed(explosionDamage(mc.player, center))) {
+            continue;
+         }
+
+         float damage = explosionDamage(target, center);
+         if (damage < this.minDamage.getCurrent()) {
+            continue;
+         }
+
+         float score = damage - HumanAim.lookDelta(click) * 0.03F;
+         if (score > bestScore) {
+            best = spot;
+            bestScore = score;
+         }
+      }
+
+      return best;
+   }
+
+   private void humanTick() {
+      LivingEntity target = this.currentTarget;
+      long now = System.currentTimeMillis();
+      if (target != this.hLastTarget) {
+         this.hLastTarget = target;
+         this.hEngageAt = now + this.aim.gauss(this.hReaction.getCurrent(), 0.3F);
+      }
+
+      if (target == null || mc.currentScreen != null) {
+         this.aim.set(null);
+         this.hAnchor = null;
+         this.hSpot = null;
+         return;
+      }
+
+      BlockPos anchor = this.humanAnchor();
+      BlockPos spot = anchor == null && findHotbar(Items.RESPAWN_ANCHOR) != -1 ? this.humanSpot() : null;
+      BlockHitResult spotHit = spot == null ? null : tech.pain.utility.game.player.PlaceUtil.getPlaceResult(spot);
+      int charges = anchor == null ? 0 : mc.world.getBlockState(anchor).get(RespawnAnchorBlock.CHARGES);
+      // цикл как у игрока: якорь → светокамень → тотем (или любой не светокамень) — прицел всё время на одной клетке
+      int needSlot = -1;
+      if (anchor != null) {
+         Vec3d off = this.aim.offset(anchor, 0.25);
+         this.aim.set(Vec3d.ofCenter(anchor).add(off));
+         needSlot = charges == 0 ? findHotbar(Items.GLOWSTONE) : this.detonateSlot();
+      } else if (spotHit != null) {
+         this.aim.set(HumanAim.facePoint(spotHit, this.aim.offset(spot, 0.2)));
+         needSlot = findHotbar(Items.RESPAWN_ANCHOR);
+      } else if (this.hPreAim.isEnabled()) {
+         this.debug("нет точки в досягаемости (мин. урон " + this.minDamage.getCurrent() + ", макс. самоурон " + this.maxSelfDamage.getCurrent() + ") — держу прицел у цели");
+         // цель ещё далеко — заранее держим прицел у её ног и якорь в руке
+         Vec3d off = this.aim.offset(target, 0.25);
+         this.aim.set(target.getPos().add(off.x, -0.2, off.z));
+         needSlot = findHotbar(Items.RESPAWN_ANCHOR);
+      } else {
+         this.aim.set(null);
+      }
+
+      // слот меняем как человек: с задержкой и без возврата назад
+      if (needSlot != -1 && mc.player.getInventory().selectedSlot != needSlot && this.options.isEnable("Авто свап")) {
+         if (this.hSwapSlot != needSlot) {
+            this.hSwapSlot = needSlot;
+            this.hSwapAt = now + this.aim.gauss(this.hSwapDelay.getCurrent(), 0.3F);
+         } else if (now >= this.hSwapAt) {
+            mc.player.getInventory().selectedSlot = needSlot;
+            this.hSwapSlot = -1;
+         }
+      } else {
+         this.hSwapSlot = -1;
+      }
+
+      this.hAnchor = anchor;
+      this.hSpot = spot;
+   }
+
+   private BlockPos hAnchor;
+   private BlockPos hSpot;
+   private final java.util.Map<BlockPos, Long> hUsed = new java.util.HashMap<>();
+
+   /** Клики идут каждый кадр, а не раз в тик — так КПС может быть выше 20. Не больше 4 кликов за кадр. */
+   private void humanClicks() {
+      if (!this.human() || mc.player == null || mc.world == null || mc.interactionManager == null || this.currentTarget == null || mc.currentScreen != null || this.aim.get() == null) {
+         return;
+      }
+
+      long now = System.currentTimeMillis();
+      if (now < this.hEngageAt) {
+         return;
+      }
+
+      this.hNextClick = Math.max(this.hNextClick, now - 20L);
+
+      for (int i = 0; i < 4 && now >= this.hNextClick; ++i) {
+         if (!this.humanClickOnce(now)) {
+            break;
+         }
+
+         this.hNextClick += Math.max(1L, this.aim.gauss(1000.0F / this.hCps.getCurrent(), 0.18F));
+      }
+
+      if (this.hUsed.size() > 64) {
+         this.hUsed.values().removeIf(t -> now - t > 2000L);
+      }
+   }
+
+   /** Один клик по тому, что реально под прицелом. false — кликать не во что. */
+   private boolean humanClickOnce(long now) {
+      if (!(mc.crosshairTarget instanceof BlockHitResult bhr) || bhr.getType() != Type.BLOCK) {
+         return false;
+      }
+
+      BlockPos hitPos = bhr.getBlockPos();
+      // одно и то же действие по одной клетке — не чаще раза в 80 мс, пока сервер не ответил
+      if (now - this.hUsed.getOrDefault(hitPos, 0L) < 80L) {
+         return false;
+      }
+
+      net.minecraft.item.ItemStack hand = mc.player.getMainHandStack();
+      BlockState state = mc.world.getBlockState(hitPos);
+      boolean onAnchor = this.hAnchor != null && hitPos.equals(this.hAnchor) && state.isOf(Blocks.RESPAWN_ANCHOR);
+      int charges = onAnchor ? state.get(RespawnAnchorBlock.CHARGES) : 0;
+      boolean charge = onAnchor && charges == 0 && hand.isOf(Items.GLOWSTONE);
+      boolean detonate = onAnchor && charges > 0 && !hand.isOf(Items.GLOWSTONE) && !mc.player.getOffHandStack().isOf(Items.GLOWSTONE);
+      boolean place = this.hSpot != null && hitPos.offset(bhr.getSide()).equals(this.hSpot) && hand.isOf(Items.RESPAWN_ANCHOR);
+      if (!charge && !detonate && !place) {
+         return false;
+      }
+
+      net.minecraft.util.ActionResult result = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, bhr);
+      if (result.isAccepted()) {
+         mc.player.swingHand(Hand.MAIN_HAND);
+      }
+
+      this.hUsed.put(hitPos.toImmutable(), now);
+      this.debug((place ? "якорь" : charge ? "заряд" : "подрыв") + " (человек) " + (place ? this.hSpot : hitPos).toShortString());
+      return true;
+   }
+
+   /** Каждый кадр: доводим настоящую камеру к точке, как рука с мышью. */
+   @EventTarget
+   public void onMouse(tech.pain.base.events.impl.player.EventLook event) {
+      this.aim.onMouse(event, this.human(), this.hAimSpeed.getCurrent(), this.hTremor.getCurrent(), this.hOvershoot.getCurrent());
+      this.humanClicks();
    }
 }

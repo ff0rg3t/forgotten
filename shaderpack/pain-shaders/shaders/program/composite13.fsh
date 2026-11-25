@@ -19,6 +19,10 @@ float calc_CoC(float Depth, float DepthCenter) {
 }
 
 void main() {
+    #ifndef DOF
+        Color = vec4(textureLod(colortex0, texcoord, 0).rgb, 1);
+        return;
+    #endif
     float Depth = texture(depthtex0, texcoord).r;
     float DepthL = ld_exact(Depth, false);
 

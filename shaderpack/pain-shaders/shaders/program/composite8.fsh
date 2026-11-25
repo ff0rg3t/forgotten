@@ -20,6 +20,8 @@ vec3 motion_blur(vec3 Color, vec2 PrevCoord, vec2 CurrentCoord) {
     Offset *= 0.01666 / frameTime; // Adjust based on framerate. 60 fps is the baseline
     vec3 Blur = Color;
 
+    if (dot(Offset, Offset) < 0.000004) return Color;
+
     float Noise = dither(gl_FragCoord.xy);
     CurrentCoord += Offset * Noise;
 

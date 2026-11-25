@@ -6,7 +6,7 @@
 layout(location = 0) out vec4 Color;
 
 void main() {
-	#if CLOUD_STYLE != 0
+	#if CLOUD_STYLE != 0 || defined CUSTOM_SKYBOXES
 		discard;
 	#else
 		vec3 ScreenPos = vec3(gl_FragCoord.xy*resolutionInv, gl_FragCoord.z);

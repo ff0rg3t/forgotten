@@ -20,9 +20,10 @@ vec3 ssao(vec3 Color, vec3 ViewPos, float Dither, bool IsDH) {
 
     Dither *= TAU;
 
-    for (int i = 0; i < 8; i++) {
+    // 4 выборки вместо 8: берём каждую вторую точку диска, шум маскирует разницу
+    for (int i = 0; i < 4; i++) {
         const float DEPTH_BIAS = 0.00015; // (mostly) fixes AO when looking straight down
-        vec3 Sample = vec3(rotate(poisson_disk_2d[i], Dither) * SSAO_SCALE * (1 + float(IsDH)), DEPTH_BIAS);
+        vec3 Sample = vec3(rotate(poisson_disk_2d[i * 2], Dither) * SSAO_SCALE * (1 + float(IsDH)), DEPTH_BIAS);
         Sample *= sign(dot(Normal, Sample));
         Sample += Normal * 0.05;
         Sample += ViewPos;

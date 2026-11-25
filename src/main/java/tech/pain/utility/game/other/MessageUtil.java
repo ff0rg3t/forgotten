@@ -12,7 +12,7 @@ import tech.pain.utility.render.display.base.color.ColorUtil;
 
 public final class MessageUtil implements IMinecraft {
    public static void displayMessage(MessageUtil.LogLevel level, Object message) {
-      Text icon = createGradientText("Pain", Pain.getInstance().getThemeManager().getCurrentTheme().getColor(), Pain.getInstance().getThemeManager().getCurrentTheme().getSecondColor());
+      Text icon = createGradientText("Forgotten", Pain.getInstance().getThemeManager().getCurrentTheme().getColor(), Pain.getInstance().getThemeManager().getCurrentTheme().getSecondColor());
       Text styledMessage = Text.of(String.valueOf(message)).copy().getWithStyle(Style.EMPTY).isEmpty() ? Text.of("?") : (Text)Text.of(String.valueOf(message)).copy().getWithStyle(Style.EMPTY).getFirst();
       mc.player.sendMessage(icon.copy().append(styledMessage), false);
    }

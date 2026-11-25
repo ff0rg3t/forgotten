@@ -30,18 +30,18 @@ import tech.pain.client.modules.api.setting.impl.NumberSetting;
 import tech.pain.utility.render.display.base.color.ColorRGBA;
 
 /**
- * Fire Chams: предмет в руке (от первого лица) горит. Поверх модели предмета второй раз рисуется
- * бегущая вверх текстура пламени: либо по всей поверхности, либо только каймой по краям
- * (чуть увеличенная копия, от которой видна только выступающая за предмет часть).
+ * BurnChams: предмет в руке горит. Поверх модели второй раз рисуется пламя: текстура с
+ * многооктавным шумом, вытянутым вверх, по палитре от тёмного края через цвет огня к белому ядру.
+ * Пламя мерцает и поднимается. Режим «Грани» рисует только кайму по краям предмета.
  */
 @ModuleAnnotation(
-   name = "FireChams",
+   name = "BurnChams",
    category = Category.RENDER,
-   description = "Предмет в руке горит: весь целиком или только по краям, с выбором цвета пламени"
+   description = "Предмет в руке горит: реалистичное пламя по всему предмету или только по краям"
 )
-public final class FireChams extends Module {
-   public static final FireChams INSTANCE = new FireChams();
-   private static final Identifier TEXTURE = Identifier.of("pain", "fire_chams");
+public final class BurnChams extends Module {
+   public static final BurnChams INSTANCE = new BurnChams();
+   private static final Identifier TEXTURE = Identifier.of("pain", "burn_chams");
    private static final int SIZE = 64;
    /** Предмет, который сейчас рисуется в руке от первого лица; null — рисуется что-то другое. */
    private static ItemStack current;
@@ -56,15 +56,16 @@ public final class FireChams extends Module {
    private final ColorSetting custom = new ColorSetting("Цвет пламени", new ColorRGBA(160, 60, 255), () -> this.flame.is("Свой цвет"));
    private final NumberSetting speed = new NumberSetting("Скорость", 1.0F, 0.2F, 4.0F, 0.1F);
    private final NumberSetting scale = new NumberSetting("Размер языков", 1.0F, 0.3F, 3.0F, 0.1F);
+   private final NumberSetting flicker = new NumberSetting("Мерцание", 0.6F, 0.0F, 1.0F, 0.05F);
    private final NumberSetting edge = new NumberSetting("Толщина граней", 1.0F, 0.4F, 3.0F, 0.1F, (java.util.function.Supplier<Boolean>)() -> !this.area.is("Весь предмет"));
    private final BooleanSetting offHand = new BooleanSetting("И во второй руке", true);
 
-   private FireChams() {
+   private BurnChams() {
    }
 
    /** Вызывается перед отрисовкой предмета в руке от первого лица и после неё (stack = null). */
    public static void setCurrent(ItemStack stack, boolean mainHand) {
-      FireChams module = INSTANCE;
+      BurnChams module = INSTANCE;
       if (stack == null || stack.isEmpty() || !module.isEnabled() || !mainHand && !module.offHand.isEnabled()) {
          current = null;
          return;
@@ -95,7 +96,44 @@ public final class FireChams extends Module {
       return 0xFF6A12;
    }
 
-   /** Текстура пламени: бесшовный шум с вертикальными языками; тёмное → цвет пламени → почти белое. */
+   /** Значение шума в узле решётки: детерминированный хэш, чтобы текстура была одной и той же при каждой генерации. */
+   private static double lattice(int x, int y, int seed) {
+      long h = x * 374761393L + y * 668265263L + seed * 982451653L;
+      h = (h ^ h >>> 13) * 1274126177L;
+      h ^= h >>> 16;
+      return (double)(h & 0xFFFFL) / 65535.0D;
+   }
+
+   /** Интерполируемый шум на торе: cellsX × cellsY ячеек на всю текстуру, поэтому стыки совпадают. */
+   private static double tileNoise(double u, double v, int cellsX, int cellsY, int seed) {
+      double x = u * cellsX;
+      double y = v * cellsY;
+      int xi = (int)Math.floor(x);
+      int yi = (int)Math.floor(y);
+      double fx = x - xi;
+      double fy = y - yi;
+      fx = fx * fx * (3.0D - 2.0D * fx);
+      fy = fy * fy * (3.0D - 2.0D * fy);
+      int x0 = Math.floorMod(xi, cellsX);
+      int x1 = Math.floorMod(xi + 1, cellsX);
+      int y0 = Math.floorMod(yi, cellsY);
+      int y1 = Math.floorMod(yi + 1, cellsY);
+      double a = lattice(x0, y0, seed);
+      double b = lattice(x1, y0, seed);
+      double c = lattice(x0, y1, seed);
+      double d = lattice(x1, y1, seed);
+      return (a + (b - a) * fx) * (1.0D - fy) + (c + (d - c) * fx) * fy;
+   }
+
+   /** Пламя: три октавы, каждая вытянута вверх (ячеек по x вдвое больше, чем по y) — языки получаются тонкими и высокими. */
+   private static float flameDensity(double u, double v) {
+      double n = 0.50D * tileNoise(u, v, 8, 4, 1)
+         + 0.30D * tileNoise(u, v, 16, 8, 2)
+         + 0.20D * tileNoise(u, v, 32, 16, 3);
+      return (float)n;
+   }
+
+   /** Текстура пламени: тёмный край → цвет огня → белое ядро; аддитивное смешивание, поэтому чёрное не видно. */
    private void ensureTexture() {
       int rgb = this.flameColor();
       if (rgb == textureColor) {
@@ -110,19 +148,28 @@ public final class FireChams extends Module {
 
       for (int y = 0; y < SIZE; ++y) {
          for (int x = 0; x < SIZE; ++x) {
-            double u = (double)x / (double)SIZE * Math.PI * 2.0;
-            double v = (double)y / (double)SIZE * Math.PI * 2.0;
-            // целые частоты — текстура стыкуется сама с собой без шва
-            double n = Math.sin(u * 3.0 + Math.sin(v * 2.0) * 1.4) * 0.5 + Math.sin(u * 5.0 - v * 1.0 + 1.7) * 0.3 + Math.sin(u * 2.0 + v * 3.0 + 4.1) * 0.25
-               + Math.sin(u * 7.0 + Math.sin(v * 1.0 + 2.0) * 2.0) * 0.18;
-            float i = MathHelper.clamp((float)(n * 0.62 + 0.5), 0.0F, 1.0F);
-            i = i * i * (3.0F - 2.0F * i);
-            // горячая середина языка уходит в жёлто-белый
-            float hot = MathHelper.clamp((i - 0.6F) / 0.4F, 0.0F, 1.0F);
-            float r = MathHelper.clamp(cr * i * 1.25F + hot * 0.7F, 0.0F, 1.0F);
-            float g = MathHelper.clamp(cg * i * 1.25F + hot * 0.6F, 0.0F, 1.0F);
-            float b = MathHelper.clamp(cb * i * 1.25F + hot * 0.35F, 0.0F, 1.0F);
-            image.setColorArgb(x, y, 0xFF000000 | (int)(r * 255.0F) << 16 | (int)(g * 255.0F) << 8 | (int)(b * 255.0F));
+            float n = flameDensity((double)x / (double)SIZE, (double)y / (double)SIZE);
+            // контраст: тонкие языки, а не сплошной туман
+            float heat = MathHelper.clamp((n - 0.36F) / 0.42F, 0.0F, 1.0F);
+            heat = heat * heat * (3.0F - 2.0F * heat);
+            float r;
+            float g;
+            float b;
+            if (heat < 0.55F) {
+               // край языка: затемнённый цвет огня, плавно к нему
+               float t = heat / 0.55F;
+               r = cr * (0.25F + 0.75F * t) * t;
+               g = cg * (0.25F + 0.75F * t) * t;
+               b = cb * (0.25F + 0.75F * t) * t;
+            } else {
+               // ядро: от цвета огня к белому
+               float t = (heat - 0.55F) / 0.45F;
+               r = MathHelper.clamp(cr + (1.0F - cr) * t * 0.85F, 0.0F, 1.0F) * heat;
+               g = MathHelper.clamp(cg + (1.0F - cg) * t * 0.85F, 0.0F, 1.0F) * heat;
+               b = MathHelper.clamp(cb + (1.0F - cb) * t * 0.85F, 0.0F, 1.0F) * heat;
+            }
+
+            image.setColorArgb(x, y, 0xFF000000 | (int)(MathHelper.clamp(r, 0.0F, 1.0F) * 255.0F) << 16 | (int)(MathHelper.clamp(g, 0.0F, 1.0F) * 255.0F) << 8 | (int)(MathHelper.clamp(b, 0.0F, 1.0F) * 255.0F));
          }
       }
 
@@ -130,12 +177,16 @@ public final class FireChams extends Module {
    }
 
    private static RenderLayer layer(boolean edges) {
-      RenderPhase.Texturing texturing = new RenderPhase.Texturing(edges ? "pain_fire_edges_texturing" : "pain_fire_texturing", () -> {
-         FireChams m = INSTANCE;
+      RenderPhase.Texturing texturing = new RenderPhase.Texturing(edges ? "pain_burn_edges_texturing" : "pain_burn_texturing", () -> {
+         BurnChams m = INSTANCE;
          float t = (float)(System.currentTimeMillis() % 100000L) / 1000.0F;
          float s = 70.0F / m.scale.getCurrent();
-         // текстура едет так, что языки поднимаются вверх и слегка гуляют в стороны
-         com.mojang.blaze3d.systems.RenderSystem.setTextureMatrix(new Matrix4f().translation((float)Math.sin((double)t * 1.3) * 0.08F, t * 0.9F * m.speed.getCurrent(), 0.0F).scale(s, s, 1.0F));
+         // мерцание: размер дрожит на двух частотах, амплитуда — от настройки
+         float flick = 1.0F + m.flicker.getCurrent() * (0.05F * (float)Math.sin((double)t * 17.0D) + 0.03F * (float)Math.sin((double)t * 31.0D + 1.3D));
+         // язык поднимается и слегка гуляет в стороны
+         com.mojang.blaze3d.systems.RenderSystem.setTextureMatrix(new Matrix4f()
+            .translation((float)Math.sin((double)t * 1.3D) * 0.08F, t * 0.9F * m.speed.getCurrent(), 0.0F)
+            .scale(s * flick, s * flick, 1.0F));
          if (edges) {
             // у увеличенной копии оставляем только дальние от камеры стенки — их видно лишь за краем предмета
             GL11.glCullFace(mirrored ? GL11.GL_BACK : GL11.GL_FRONT);
@@ -146,7 +197,7 @@ public final class FireChams extends Module {
             GL11.glCullFace(GL11.GL_BACK);
          }
       });
-      return RenderLayer.of(edges ? "pain_fire_edges" : "pain_fire", VertexFormats.POSITION_TEXTURE, DrawMode.QUADS, 1536,
+      return RenderLayer.of(edges ? "pain_burn_edges" : "pain_burn", VertexFormats.POSITION_TEXTURE, DrawMode.QUADS, 1536,
          RenderLayer.MultiPhaseParameters.builder()
             .program(RenderPhase.GLINT_PROGRAM)
             .texture(new RenderPhase.Texture(TEXTURE, TriState.TRUE, false))
@@ -164,7 +215,7 @@ public final class FireChams extends Module {
          return;
       }
 
-      FireChams module = INSTANCE;
+      BurnChams module = INSTANCE;
       drawing = true;
 
       try {

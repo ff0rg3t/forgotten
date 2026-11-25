@@ -223,6 +223,11 @@ vec3 blur_variable(vec2 texcoord, float CoC, sampler2D Sampler) {
 	CoC *= gbufferProjection[1][1] / 1.37; // Scale according to fov
 	vec2 Radius = resolutionInv * CoC;
 
+    // размытия почти нет — хватает одной выборки вместо целого веера
+    if(CoC < 1.0) {
+        return textureLod(Sampler, texcoord, 0).rgb;
+    }
+
     for(int i = 0; i < DOF_BLUR_QUALITY; i++) {
         vec2 Offset = vogel_disk[i] * Radius;
 		float lod = log2(CoC * 0.5);

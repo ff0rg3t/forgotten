@@ -127,7 +127,7 @@ public class PainTitleScreen extends Screen implements IMinecraft {
             customChecked = now;
 
             try {
-               java.nio.file.Path dir = mc.runDirectory.toPath().resolve("Pain").resolve("wallpaper");
+               java.nio.file.Path dir = mc.runDirectory.toPath().resolve("Forgotten").resolve("wallpaper");
                java.nio.file.Files.createDirectories(dir);
                java.nio.file.Path file;
 
@@ -175,7 +175,7 @@ public class PainTitleScreen extends Screen implements IMinecraft {
    private int failures;
 
    public PainTitleScreen() {
-      super(Text.of("Pain"));
+      super(Text.of("forgotten"));
       this.buttons.add(new Button("Одиночная игра", "1", () -> mc.setScreen(new SelectWorldScreen(this))));
       this.buttons.add(new Button("Сетевая игра", "5", () -> mc.setScreen(new MultiplayerScreen(this))));
       this.buttons.add(new Button("Аккаунты", "5", () -> mc.setScreen(new tech.pain.client.screens.alt.AltScreen(this))));
@@ -262,19 +262,15 @@ public class PainTitleScreen extends Screen implements IMinecraft {
       float cx = sw / 2.0F;
       float top = sh * 0.2F + (1.0F - appear) * 12.0F;
       int alpha = (int)(255.0F * appear);
-      float logoSize = 34.0F;
-      float logoW = Fonts.ICONS.getWidth("B", logoSize);
       DrawUtil.drawShadow(m, cx - 26.0F, top - 2.0F, 52.0F, 44.0F, 40.0F, BorderRadius.all(22.0F), c1.withAlpha(70.0F * appear));
-      MsdfRenderer.renderText(Fonts.ICONS, "B", logoSize, Gradient.of(c1.withAlpha(alpha), c2.withAlpha(alpha), c1.withAlpha(alpha), c2.withAlpha(alpha)), m.peek().getPositionMatrix(), cx - logoW / 2.0F, top, 0.0F, true, cx - logoW / 2.0F, cx + logoW / 2.0F);
-      String title = "Pain";
-      String tail = " Client";
+      DrawUtil.drawTexture(m, tech.pain.Pain.id("textures/badge/forgotten_logo.png"), cx - 18.0F, top - 1.0F, 36.0F, 36.0F, tech.pain.utility.render.display.base.Gradient.of(c1.withAlpha(alpha), c2.withAlpha(alpha), c1.withAlpha(alpha), c2.withAlpha(alpha)));
+      String title = "forgotten";
       float titleSize = 30.0F;
-      float tw = Fonts.BOLD.getWidth(title, titleSize);
-      float tailW = Fonts.BOLD.getWidth(tail, titleSize);
-      float tx = cx - (tw + tailW) / 2.0F;
+      float tw = Fonts.LOGO.getWidth(title, titleSize);
+      float tx = cx - tw / 2.0F;
       tech.pain.client.modules.impl.render.CoolInterface menuModule = tech.pain.client.modules.impl.render.CoolInterface.INSTANCE;
       ColorRGBA titleColor = menuModule.titleColor.is("Тема") ? c1 : (menuModule.titleColor.is("Чёрный") ? new ColorRGBA(0, 0, 0) : new ColorRGBA(255, 255, 255));
-      ctx.drawText(Fonts.BOLD.getFont(titleSize), title + tail, tx, top + 48.0F, titleColor.withAlpha(alpha));
+      ctx.drawText(Fonts.LOGO.getFont(titleSize), title, tx, top + 48.0F, titleColor.withAlpha(alpha));
       String sub = tech.pain.Edition.NAME + "  ·  v1.3  ·  Minecraft 1.21.4";
       float subW = Fonts.REGULAR.getWidth(sub, 8.0F);
       ctx.drawText(Fonts.REGULAR.getFont(8.0F), sub, cx - subW / 2.0F, top + 82.0F, new ColorRGBA(220, 220, 232, (int)(170.0F * appear)));
@@ -305,7 +301,9 @@ public class PainTitleScreen extends Screen implements IMinecraft {
       this.chip(ctx, m, chipX, sh - 36.0F, "Стекло: " + menuModule.glass.get(), appear, () -> cycle(menuModule.glass));
       // подписи по углам
       String name = mc.getSession().getUsername();
-      ctx.drawText(Fonts.REGULAR.getFont(7.0F), "Pain " + tech.pain.Edition.NAME + " v1.3", 10.0F, sh - 14.0F, new ColorRGBA(220, 220, 232, (int)(150.0F * appear)));
+      ctx.drawText(Fonts.LOGO.getFont(7.5F), "forgotten", 10.0F, sh - 14.0F, new ColorRGBA(220, 220, 232, (int)(150.0F * appear)));
+      ctx.drawText(Fonts.REGULAR.getFont(7.0F), " " + tech.pain.Edition.NAME + " v1.3", 10.0F + Fonts.LOGO.getWidth("forgotten", 7.5F), sh - 14.0F, new ColorRGBA(220, 220, 232, (int)(150.0F * appear)));
+      ctx.drawText(Fonts.REGULAR.getFont(6.0F), "ff0rg3t is usrarch", 10.0F, sh - 24.0F, new ColorRGBA(220, 220, 232, (int)(120.0F * appear)));
       float nameW = Fonts.MEDIUM.getWidth(name, 7.5F);
       DrawUtil.drawRoundedRect(m, sw - nameW - 32.0F, sh - 20.0F, 6.0F, 6.0F, BorderRadius.all(3.0F), new ColorRGBA(60, 220, 110, alpha));
       ctx.drawText(Fonts.MEDIUM.getFont(7.5F), name, sw - nameW - 22.0F, sh - 21.0F, new ColorRGBA(240, 240, 248, alpha));
@@ -326,7 +324,7 @@ public class PainTitleScreen extends Screen implements IMinecraft {
       float grow = b.hover * 3.0F;
       float x = b.x - grow;
       float w = b.w + grow * 2.0F;
-      BorderRadius r = BorderRadius.all(b.h / 2.0F);
+      BorderRadius r = BorderRadius.all(6.0F);
       tech.pain.client.hud.HudStyle.glass(m, x, b.y, w, b.h, r, a, true);
       if (b.hover > 0.02F) {
          ColorRGBA g1 = c1.withAlpha(95.0F * b.hover * a);
@@ -459,7 +457,7 @@ public class PainTitleScreen extends Screen implements IMinecraft {
       float hover = this.chipHover.getOrDefault(key, 0.0F);
       hover += ((b.contains(this.mouseX, this.mouseY) ? 1.0F : 0.0F) - hover) * 0.2F;
       this.chipHover.put(key, hover);
-      BorderRadius r = BorderRadius.all(h / 2.0F);
+      BorderRadius r = BorderRadius.all(6.0F);
       DrawUtil.drawRoundedRect(m, x, y, w, h, r, new ColorRGBA(20, 22, 32, 120.0F * a));
       DrawUtil.drawRoundedRect(m, x, y, w, h, r, new ColorRGBA(255, 255, 255, (16.0F + 18.0F * hover) * a));
       DrawUtil.drawRoundedBorder(m, x, y, w, h, -0.5F, r, new ColorRGBA(255, 255, 255, (55.0F + 70.0F * hover) * a));

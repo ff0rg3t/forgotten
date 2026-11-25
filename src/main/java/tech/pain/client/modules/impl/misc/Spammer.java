@@ -28,7 +28,7 @@ import tech.pain.client.modules.api.setting.impl.NumberSetting;
 @ModuleAnnotation(
    name = "Spammer",
    category = Category.MISC,
-   description = "Пишет в чат сообщения из Pain/spammer.txt (текст между & и &), случайно или по порядку"
+   description = "Пишет в чат сообщения из Forgotten/spammer.txt (текст между & и &), случайно или по порядку"
 )
 public final class Spammer extends Module {
    public static final Spammer INSTANCE = new Spammer();
@@ -37,7 +37,7 @@ public final class Spammer extends Module {
    private static final String EXAMPLE = "Сообщения для модуля Spammer. Одно сообщение - текст между двумя амперсандами.\n"
       + "Всё остальное игнорируется. Файл перечитывается сам после сохранения.\n\n"
       + "&I use arch btw&\n"
-      + "&Pain Client&\n";
+      + "&Forgotten Client&\n";
    private final ModeSetting order = new ModeSetting("Порядок", "Случайно", "По очереди");
    private final ModeSetting chat = new ModeSetting("Чат", "Local", "Global");
    private final NumberSetting delay = new NumberSetting("Пауза (сек)", 10.0F, 1.0F, 120.0F, 0.5F);
@@ -57,7 +57,7 @@ public final class Spammer extends Module {
    }
 
    private static Path file() {
-      return mc.runDirectory.toPath().resolve("Pain").resolve("spammer.txt");
+      return mc.runDirectory.toPath().resolve("Forgotten").resolve("spammer.txt");
    }
 
    @Override
@@ -68,7 +68,7 @@ public final class Spammer extends Module {
       this.reload(true);
       this.nextAt = System.currentTimeMillis() + 1000L;
       if (this.messages.isEmpty()) {
-         this.notify("в Pain/spammer.txt нет сообщений вида &текст&");
+         this.notify("в Forgotten/spammer.txt нет сообщений вида &текст&");
       } else {
          this.notify("сообщений: " + this.messages.size());
       }

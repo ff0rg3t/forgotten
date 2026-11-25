@@ -16,7 +16,7 @@ public class Config {
 
    public Config(String name) {
       this.name = name;
-      this.file = new File(ConfigManager.configDirectory, name + "." + "Pain".toLowerCase());
+      this.file = new File(ConfigManager.configDirectory, name + ".pain");
       if (!this.file.exists()) {
          try {
             this.file.createNewFile();

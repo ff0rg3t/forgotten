@@ -176,7 +176,7 @@ public final class SyncedLyrics {
 
       for (int attempt = 0; attempt < 3; ++attempt) {
          try {
-            HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(20)).header("User-Agent", "Pain-Client MusicLyrics (https://github.com)").GET().build();
+            HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(20)).header("User-Agent", "Forgotten-Client MusicLyrics (https://github.com)").GET().build();
             HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (resp.statusCode() == 404) {
                return null;

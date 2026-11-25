@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -63,6 +64,16 @@ public final class Aura extends Module {
    public final ModeSetting attackSpeed = new ModeSetting("Скорость атаки", "Перезарядка", "Быстрая перезарядка", "CPS", "По урону", "Без задержки");
    private final NumberSetting minCps = new NumberSetting("Мин. CPS", 8.0F, 1.0F, 20.0F, 0.5F, (java.util.function.Supplier<Boolean>)() -> this.attackSpeed.is("CPS"));
    private final NumberSetting maxCps = new NumberSetting("Макс. CPS", 12.0F, 1.0F, 20.0F, 0.5F, (java.util.function.Supplier<Boolean>)() -> this.attackSpeed.is("CPS"));
+   // сколько ждать перед первым ударом, когда цель появилась или снова оказалась в досягаемости
+   private final NumberSetting reaction = new NumberSetting("Скорость реакции (мс)", 0.0F, 0.0F, 600.0F, 10.0F);
+   // комбо: после удара скорость и спринт не теряются, а перед каждым ударом сервер снова узнаёт о спринте —
+   // каждый удар с усиленным отбросом, а ты успеваешь догнать цель до следующего
+   private final BooleanSetting sprintReset = new BooleanSetting("Комбо", false);
+   // криты требуют падения и рвут комбо: с этим Aura бьёт сразу, с земли
+   private final BooleanSetting comboNoCrits = new BooleanSetting("Комбо без критов", false);
+   private LivingEntity reactionTarget;
+   private boolean reactionInRange;
+   private long reactionStart;
    private long lastCpsAttack;
    private long cpsDelay;
    private final ModeSetting.Value hvh;
@@ -70,11 +81,74 @@ public final class Aura extends Module {
    private final ModeSetting.Value cake;
    private final ModeSetting.Value legendsGrief;
    private final ModeSetting.Value funtime;
-   private final ModeSetting.Value shard;
    private final ModeSetting.Value spookyTime;
    private final ModeSetting.Value none;
    private final ModeSetting.Value neuro;
    private final ModeSetting.Value custom;
+   // «Плавная»: отдельная ротация, без рывков и дрожания — синусоида от старой точки к новой
+   private final ModeSetting.Value smoothMode;
+   private final NumberSetting smSpeed = new NumberSetting("Макс. скорость поворота (°/с)", 360.0F, 60.0F, 1440.0F, 10.0F, (java.util.function.Supplier<Boolean>)() -> this.smoothOn());
+   private final NumberSetting smMinTicks = new NumberSetting("Мин. длина рывка (тики)", 6.0F, 1.0F, 20.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.smoothOn());
+   private float smYaw;
+   private float smPitch;
+   private float smOriginYaw;
+   private float smOriginPitch;
+   private long smStartMs;
+   private float smDurMs;
+    private boolean smActive;
+    private LivingEntity smTarget;
+    // «Hynuyan»: та же база, что «Плавная», но smootherstep (нулевые скорость и ускорение на концах)
+    private final ModeSetting.Value hynuyan;
+    // скорость Hynuyan: точная настройка от 1°/с шагом 1
+   private final NumberSetting hynSpeed = new NumberSetting("Hynuyan скорость (°/с)", 240.0F, 1.0F, 1440.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.hynuyanOn());
+    private final NumberSetting hynMinTicks = new NumberSetting("Hynuyan мин. длина рывка (тики)", 10.0F, 1.0F, 60.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.hynuyanOn());
+    private final NumberSetting hynDuration = new NumberSetting("Hynuyan длительность (x)", 1.35F, 0.5F, 3.0F, 0.05F, (java.util.function.Supplier<Boolean>)() -> this.hynuyanOn());
+    private final BooleanSetting hynFlick = new BooleanSetting("Hynuyan рывок при опоздании", true, () -> this.hynuyanOn());
+    private final NumberSetting hynFlickTicks = new NumberSetting("Hynuyan рывок, тики", 2.0F, 1.0F, 10.0F, 1.0F, () -> this.hynuyanOn() && this.hynFlick.isEnabled());
+    private final NumberSetting hynFlickAngle = new NumberSetting("Hynuyan угол рывка (°)", 8.0F, 1.0F, 45.0F, 1.0F, () -> this.hynuyanOn() && this.hynFlick.isEnabled());
+    private float hyYaw;
+    private float hyPitch;
+    private float hyOriginYaw;
+    private float hyOriginPitch;
+    private long hyStartMs;
+    private float hyDurMs;
+    private boolean hyActive;
+    private boolean hyFlick;
+    private LivingEntity hyTarget;
+    // --- Ротация «GLM Test»: синусоидная интерполяция + микродвижения руки ---
+   private final ModeSetting.Value glmTest;
+   private final NumberSetting glmSpeed = new NumberSetting("GLM Скорость (°/с)", 420.0F, 60.0F, 1440.0F, 10.0F, (java.util.function.Supplier<Boolean>)() -> this.glmOn());
+   private final NumberSetting glmJitter = new NumberSetting("GLM Дрожь (°)", 0.6F, 0.0F, 3.0F, 0.1F, (java.util.function.Supplier<Boolean>)() -> this.glmOn());
+   private final NumberSetting glmOvershoot = new NumberSetting("GLM Перелёт (%)", 6.0F, 0.0F, 30.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.glmOn());
+   private final NumberSetting glmSlowZone = new NumberSetting("GLM Замедление у цели (°)", 7.0F, 0.0F, 30.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.glmOn());
+   private final NumberSetting glmMinTicks = new NumberSetting("GLM Мин. длина рывка (тики)", 4.0F, 1.0F, 20.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.glmOn());
+   // --- Ротация «Test»: человечная и плавная, с реакцией, задержкой по вертикали и микродвижениями ---
+   private final ModeSetting.Value testMode;
+   private final NumberSetting testSpeed = new NumberSetting("Test Скорость (°/с)", 420.0F, 60.0F, 1440.0F, 10.0F, (java.util.function.Supplier<Boolean>)() -> this.testOn());
+   private final NumberSetting testJitter = new NumberSetting("Test Дрожь (°)", 0.3F, 0.0F, 3.0F, 0.05F, (java.util.function.Supplier<Boolean>)() -> this.testOn());
+   private final NumberSetting testReaction = new NumberSetting("Test Реакция (мс)", 100.0F, 0.0F, 400.0F, 10.0F, (java.util.function.Supplier<Boolean>)() -> this.testOn());
+   private final NumberSetting testSlowZone = new NumberSetting("Test Замедление у цели (°)", 8.0F, 0.0F, 30.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.testOn());
+   private final NumberSetting testPitchLag = new NumberSetting("Test Задержка вертикали (мс)", 40.0F, 0.0F, 200.0F, 5.0F, (java.util.function.Supplier<Boolean>)() -> this.testOn());
+   private float gtYaw;
+   private float gtPitch;
+   private float gtOriginYaw;
+   private float gtOriginPitch;
+   private float gtFlightYaw;
+   private float gtFlightPitch;
+   private long gtStartMs;
+   private long gtLastMs;
+   private float gtDurMs;
+   private boolean gtActive;
+   private boolean gtOvershooting;
+   private boolean gtCorrection;
+   private LivingEntity gtTarget;
+   private final double[] gtPhases = new double[]{Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28};
+   private float tsYaw;
+   private float tsPitch;
+   private long tsLastMs;
+   private long tsLastTargetMs;
+   private LivingEntity tsTarget;
+   private final double[] tsPhases = new double[]{Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28};
    // --- Ротация «Custom»: всё настраивается ---
    private final ModeSetting cPoint = new ModeSetting("Точка прицела", () -> this.customOn(), "Ближайшая", "Центр", "Голова", "Грудь", "Ноги", "Случайная");
    private final NumberSetting cSpread = new NumberSetting("Разброс точки (блоки)", 0.05F, 0.0F, 0.5F, 0.01F, (java.util.function.Supplier<Boolean>)() -> this.customOn());
@@ -84,7 +158,7 @@ public final class Aura extends Module {
    private final NumberSetting cYawMax = new NumberSetting("Скорость по горизонтали до (°)", 45.0F, 1.0F, 180.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.customOn());
    private final NumberSetting cPitchMin = new NumberSetting("Скорость по вертикали от (°)", 12.0F, 1.0F, 180.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.customOn());
    private final NumberSetting cPitchMax = new NumberSetting("Скорость по вертикали до (°)", 25.0F, 1.0F, 180.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.customOn());
-   private final ModeSetting cInterp = new ModeSetting("Интерполяция поворота", () -> this.customOn(), "Кубическая", "Синусоидная", "Линейная", "Экспоненциальная");
+   private final ModeSetting cInterp = new ModeSetting("Интерполяция поворота", () -> this.customOn(), "Синусоидная", "Кубическая", "Линейная", "Экспоненциальная");
    private final NumberSetting cExp = new NumberSetting("Доля поворота за тик", 0.45F, 0.05F, 1.0F, 0.05F, (java.util.function.Supplier<Boolean>)() -> this.customOn() && this.cInterp.is("Экспоненциальная"));
    private final NumberSetting cAccel = new NumberSetting("Разгон поворота (тики)", 4.0F, 0.0F, 20.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.customOn() && !this.cInterp.is("Экспоненциальная"));
    private final NumberSetting cSlowZone = new NumberSetting("Замедление у цели (°)", 8.0F, 0.0F, 45.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.customOn());
@@ -110,6 +184,8 @@ public final class Aura extends Module {
    private float cPitch;
    private long cLastCall;
    private float cMoveTicks;
+   // расстояние до цели в начале текущего движения: по нему синусоида проходит путь от старта до цели
+   private float cStartDist = 1.0F;
    private float cPointAge;
    private float cReactionLeft;
    private float cPauseLeft;
@@ -117,7 +193,6 @@ public final class Aura extends Module {
    private final double[] cPhases = new double[]{Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28};
    private final tech.pain.utility.game.player.rotation.custom.NeuroRotation neuroRotation = new tech.pain.utility.game.player.rotation.custom.NeuroRotation();
    private final tech.pain.utility.game.player.rotation.custom.FuntimeRotation funtimeRotation = new tech.pain.utility.game.player.rotation.custom.FuntimeRotation();
-   private final tech.pain.utility.game.player.rotation.custom.ShardRotation shardRotation = new tech.pain.utility.game.player.rotation.custom.ShardRotation();
    private final tech.pain.utility.game.player.rotation.custom.SpookyTimeRotation spookyTimeRotation = new tech.pain.utility.game.player.rotation.custom.SpookyTimeRotation();
    private final ModeSetting correction;
    private final ModeSetting.Value correctionFocus;
@@ -128,6 +203,7 @@ public final class Aura extends Module {
    private final BooleanSetting shieldBreak;
    private final BooleanSetting legitSwap;
    private final BooleanSetting raycastCheck;
+   private final BooleanSetting grimValid;
    private final BooleanSetting predictOnElytra;
    public final NumberSetting predict;
    public final BooleanSetting critsOnlyWithSpace;
@@ -137,6 +213,7 @@ public final class Aura extends Module {
    private final Timer hurtTimer;
    private final ScriptManager.ScriptTask script;
    private int lastSlot;
+   private volatile long pausedUntil;
    public float lastYaw;
    public float lastPitch;
 
@@ -146,12 +223,15 @@ public final class Aura extends Module {
       this.cake = (new ModeSetting.Value(this.rotationMode, "CakeWorld")).select();
       this.legendsGrief = (new ModeSetting.Value(this.rotationMode, "LegendsGrief")).select();
       this.funtime = new ModeSetting.Value(this.rotationMode, "Funtime");
-      this.shard = new ModeSetting.Value(this.rotationMode, "Shard");
       this.spookyTime = new ModeSetting.Value(this.rotationMode, "SpookyTime");
       this.none = new ModeSetting.Value(this.rotationMode, "None");
       this.neuro = new ModeSetting.Value(this.rotationMode, "Neuro");
       // ротация Custom есть только в версии Alpha
       this.custom = tech.pain.Edition.ALPHA ? new ModeSetting.Value(this.rotationMode, "Custom") : null;
+      this.smoothMode = new ModeSetting.Value(this.rotationMode, "Плавная");
+      this.hynuyan = new ModeSetting.Value(this.rotationMode, "Hynuyan");
+      this.glmTest = new ModeSetting.Value(this.rotationMode, "GLM Test");
+      this.testMode = new ModeSetting.Value(this.rotationMode, "Test");
       this.correction = new ModeSetting("Коррекция", new String[0]);
       this.correctionFocus = new ModeSetting.Value(this.correction, "Фокус");
       this.correctionGood = (new ModeSetting.Value(this.correction, "Свободная")).select();
@@ -163,6 +243,7 @@ public final class Aura extends Module {
       Objects.requireNonNull(var10005);
       this.legitSwap = new BooleanSetting("Легитно ломать", true, var10005::isEnabled);
       this.raycastCheck = new BooleanSetting("Проверка на наведение", false);
+      this.grimValid = new BooleanSetting("Грим ротация", true);
       this.predictOnElytra = new BooleanSetting("Перегонять противника", true);
       this.predict = new NumberSetting("Насколько перегонять", 2.0F, 1.0F, 4.0F, 0.1F);
       this.critsOnlyWithSpace = new BooleanSetting("Только с пробелом", true);
@@ -170,6 +251,15 @@ public final class Aura extends Module {
       this.hurtTimer = new Timer();
       this.script = new ScriptManager.ScriptTask();
       this.lastSlot = -1;
+   }
+
+   /** Замирает на время чужого действия (например броска зелья), оставаясь включённым. */
+   public void pause(long ms) {
+      this.pausedUntil = Math.max(this.pausedUntil, System.currentTimeMillis() + ms);
+   }
+
+   public boolean isPaused() {
+      return System.currentTimeMillis() < this.pausedUntil;
    }
 
    private void breakShieldAndAttack() {
@@ -237,8 +327,28 @@ public final class Aura extends Module {
 
    }
 
+    /**
+     * Grim обрабатывает атаку до move-пакета того же тика: смотрит на ротацию, уже отправленную серверу.
+     * Бьём только когда отправленная ротация реально целится в хитбокс (та же рейтраца, что у Grim'а),
+     * иначе его Reach мажет и начинаются флаги.
+     */
+    private boolean canHitGrim() {
+       if (!this.grimValid.isEnabled()) {
+          return true;
+       }
+
+       Vec3d eye = new Vec3d(RotationComponent.sentX, RotationComponent.sentY, RotationComponent.sentZ).add(mc.player.getEyePos().subtract(mc.player.getPos()));
+       Vec3d dir = Vec3d.fromPolar(RotationComponent.sentPitch, RotationComponent.sentYaw);
+       Vec3d end = eye.add(dir.multiply((double)this.distance.getCurrent()));
+       return this.target.getBoundingBox().raycast(eye, end).isPresent();
+    }
+
    @EventTarget
    public void onTick(EventTick e) {
+      if (this.isPaused()) {
+         return;
+      }
+
       if (this.target == null || !this.isValid(this.target)) {
          this.target = this.updateTarget();
       }
@@ -246,8 +356,25 @@ public final class Aura extends Module {
       if (this.target != null) {
          // в быстрых режимах паузу между ударами задаёт сам режим, а не общий таймер
          boolean fast = this.attackSpeed.is("CPS") || this.attackSpeed.is("По урону") || this.attackSpeed.is("Без задержки");
-         if (this.isCanAttack() && (fast || this.hurtTimer.finished(458L)) && !this.target.isBlocking()) {
-            if (mc.player.isSprinting() && !mc.player.isOnGround() && !mc.player.isSwimming()) {
+         // реакция: отсчёт с момента, когда цель сменилась или снова вошла в досягаемость
+         double dist = (double)this.distance.getCurrent();
+         boolean inRange = mc.player.getEyePos().distanceTo(MultipointUtils.getNearestPoint(this.target, dist)) <= dist;
+         long now = System.currentTimeMillis();
+         if (this.target != this.reactionTarget || inRange && !this.reactionInRange) {
+            this.reactionTarget = this.target;
+            this.reactionStart = now;
+         }
+
+         this.reactionInRange = inRange;
+          boolean reacted = now - this.reactionStart >= (long)this.reaction.getCurrent();
+          if (reacted && this.isCanAttack() && (fast || this.hurtTimer.finished(458L)) && !this.target.isBlocking() && this.canHitGrim()) {
+            if (this.sprintReset.isEnabled() && mc.player.input != null && mc.player.input.movementForward > 0.0F && !mc.player.isSneaking() && !mc.player.isTouchingWater() && mc.player.getHungerManager().getFoodLevel() > 6) {
+               // сервер после прошлого удара считает, что спринта нет: сообщаем заново до атаки
+               mc.player.setSprinting(true);
+               mc.getNetworkHandler().sendPacket(new ClientCommandC2SPacket(mc.player, Mode.START_SPRINTING));
+            }
+
+            if (!this.comboNoCrits.isEnabled() && mc.player.isSprinting() && !mc.player.isOnGround() && !mc.player.isSwimming()) {
                mc.player.setSprinting(false);
                mc.getNetworkHandler().sendPacket(new ClientCommandC2SPacket(mc.player, Mode.STOP_SPRINTING));
                if (!AutoSprint.INSTANCE.isEnabled()) {
@@ -267,8 +394,12 @@ public final class Aura extends Module {
 
    @EventTarget
    public void onTickMovement(EventTickMovement e) {
+      if (this.isPaused()) {
+         return;
+      }
+
       if (this.target != null) {
-         if (this.target.isBlocking() && this.hurtTimer.finished(50L)) {
+          if (this.target.isBlocking() && this.hurtTimer.finished(50L) && this.canHitGrim()) {
             if (mc.player.isSprinting() && !mc.player.isOnGround() && !mc.player.isSwimming()) {
                mc.player.setSprinting(false);
                mc.getNetworkHandler().sendPacket(new ClientCommandC2SPacket(mc.player, Mode.STOP_SPRINTING));
@@ -286,6 +417,10 @@ public final class Aura extends Module {
 
    @EventTarget
    public void eventRotate(EventGameUpdate e) {
+      if (this.isPaused()) {
+         return;
+      }
+
       if (this.target != null) {
          Pain.getInstance().getModuleManager().setAcceleration(0.0F);
          Box box = this.target.getBoundingBox();
@@ -414,10 +549,6 @@ public final class Aura extends Module {
             this.funtimeRotation.updateRotations(this.target);
          }
 
-         if (this.shard.isSelected()) {
-            this.shardRotation.updateRotations(this.target);
-         }
-
          if (this.spookyTime.isSelected()) {
             this.spookyTimeRotation.updateRotations(this.target);
          }
@@ -430,7 +561,342 @@ public final class Aura extends Module {
             this.customRotation();
          }
 
+         if (this.glmTest.isSelected()) {
+            this.glmTestRotation(angle);
+         }
+
+         if (this.testOn()) {
+            this.testRotation(angle);
+         }
+
+          if (this.smoothOn()) {
+             this.smoothRotation(angle);
+          }
+
+          if (this.hynuyanOn()) {
+             this.hynuyanRotation(angle);
+          }
+
+       }
+   }
+
+   private boolean smoothOn() {
+      return this.smoothMode.isSelected();
+   }
+
+   private boolean hynuyanOn() {
+      return this.hynuyan.isSelected();
+   }
+
+   /**
+    * «Hynuyan»: плавная ротация на базе «Плавной», но с smootherstep — скорость и ускорение
+    * равны нулю в начале и в конце рывка, поэтому рука не дёргается ни на старте, ни у цели.
+    * Длина рывка увеличена множителем, цель может двигаться — каждый рывок считается заново от текущего угла.
+    */
+   private void hynuyanRotation(Rotation angle) {
+      long now = System.currentTimeMillis();
+      boolean fresh = !this.hyActive || this.target != this.hyTarget;
+      if (fresh) {
+         if (!this.hyActive) {
+            this.hyYaw = mc.player.getYaw();
+            this.hyPitch = mc.player.getPitch();
+         }
+
+         this.hyActive = true;
+         this.hyTarget = this.target;
+         this.hyOriginYaw = this.hyYaw;
+         this.hyOriginPitch = this.hyPitch;
+         this.hyStartMs = now;
+         this.hyDurMs = 0.0F;
+         this.hyFlick = false;
       }
+
+      float dyTotal = MathHelper.wrapDegrees(angle.getYaw() - this.hyOriginYaw);
+      float dpTotal = angle.getPitch() - this.hyOriginPitch;
+      float dist = (float)Math.hypot((double)dyTotal, (double)dpTotal);
+      // цель появилась сразу под большим углом — не ждём длинного плавного рывка
+      if (fresh && this.hynFlick.isEnabled() && dist >= this.hynFlickAngle.getCurrent()) {
+         this.hyFlick = true;
+         this.hyDurMs = 0.0F;
+      }
+
+      if (this.hyDurMs <= 0.0F) {
+         this.hyDurMs = this.hynLegMs(dist);
+      }
+
+      float p = MathHelper.clamp((float)(now - this.hyStartMs) / this.hyDurMs, 0.0F, 1.0F);
+      if (p >= 1.0F) {
+         this.hyOriginYaw = this.hyYaw;
+         this.hyOriginPitch = this.hyPitch;
+         this.hyStartMs = now;
+         p = 0.0F;
+         dyTotal = MathHelper.wrapDegrees(angle.getYaw() - this.hyOriginYaw);
+         dpTotal = angle.getPitch() - this.hyOriginPitch;
+         dist = (float)Math.hypot((double)dyTotal, (double)dpTotal);
+         // плавный рывок закончился, а цель всё ещё ушла в сторону — следующий делаем быстрым
+         this.hyFlick = this.hynFlick.isEnabled() && dist >= this.hynFlickAngle.getCurrent();
+         this.hyDurMs = this.hynLegMs(dist);
+      }
+
+      float e = p * p * p * (p * (p * 6.0F - 15.0F) + 10.0F);
+      float yaw = this.hyOriginYaw + dyTotal * e;
+      float pitch = MathHelper.clamp(this.hyOriginPitch + dpTotal * e, -90.0F, 90.0F);
+      this.hyYaw = yaw;
+      this.hyPitch = pitch;
+      RotationComponent.update(new Rotation(yaw, pitch), 360.0F, 360.0F, 360.0F, 360.0F, 0, 1, false);
+   }
+
+   /** Длина рывка: плавная с множителем или быстрый доводящий, если наведение опаздывает. */
+   private float hynLegMs(float dist) {
+      if (this.hyFlick) {
+         return Math.max(this.hynFlickTicks.getCurrent() * 50.0F, dist / 1440.0F * 1000.0F);
+      }
+
+      float smooth = this.hynDuration.getCurrent();
+      float minMs = this.hynMinTicks.getCurrent() * 50.0F * smooth;
+      return Math.max(minMs, dist / Math.max(1.0F, this.hynSpeed.getCurrent()) * 1000.0F * smooth);
+   }
+
+
+   /**
+    * «Плавная» ротация: от текущего угла к точке на цели идём синусоидой (медленно в начале, быстро в середине,
+    * мягко у цели). Длина рывка — по расстоянию, не быстрее «Макс. скорость»; если цель сдвинулась — рывок
+    * продолжается к новой точке без скачка.
+    */
+   private void smoothRotation(Rotation angle) {
+      long now = System.currentTimeMillis();
+      if (!this.smActive || this.target != this.smTarget) {
+         // новая цель или первый кадр: стартуем от того, куда сейчас смотрит игрок
+         if (!this.smActive) {
+            this.smYaw = mc.player.getYaw();
+            this.smPitch = mc.player.getPitch();
+         }
+
+         this.smActive = true;
+         this.smTarget = this.target;
+         this.smOriginYaw = this.smYaw;
+         this.smOriginPitch = this.smPitch;
+         this.smStartMs = now;
+         this.smDurMs = 0.0F;
+      }
+
+      float dyTotal = MathHelper.wrapDegrees(angle.getYaw() - this.smOriginYaw);
+      float dpTotal = angle.getPitch() - this.smOriginPitch;
+      float dist = (float)Math.hypot((double)dyTotal, (double)dpTotal);
+      if (this.smDurMs <= 0.0F) {
+         // длительность рывка: расстояние / макс. скорость, но не короче «Мин. длина рывка»
+         float minMs = this.smMinTicks.getCurrent() * 50.0F;
+         this.smDurMs = Math.max(minMs, dist / Math.max(1.0F, this.smSpeed.getCurrent()) * 1000.0F);
+      }
+
+      float p = MathHelper.clamp((float)(now - this.smStartMs) / this.smDurMs, 0.0F, 1.0F);
+      if (p >= 1.0F) {
+         // рывок закончен: следующий начинаем уже от достигнутого угла
+         this.smOriginYaw = this.smYaw;
+         this.smOriginPitch = this.smPitch;
+         this.smStartMs = now;
+         this.smDurMs = 0.0F;
+         p = 0.0F;
+         dyTotal = MathHelper.wrapDegrees(angle.getYaw() - this.smOriginYaw);
+         dpTotal = angle.getPitch() - this.smOriginPitch;
+         dist = (float)Math.hypot((double)dyTotal, (double)dpTotal);
+         float minMs = this.smMinTicks.getCurrent() * 50.0F;
+         this.smDurMs = Math.max(minMs, dist / Math.max(1.0F, this.smSpeed.getCurrent()) * 1000.0F);
+      }
+
+      // синусоидная кривая: 0 у старта, 1 у цели, плавно в обе стороны
+      float e = 0.5F - 0.5F * (float)Math.cos(Math.PI * (double)p);
+      float yaw = this.smOriginYaw + dyTotal * e;
+      float pitch = MathHelper.clamp(this.smOriginPitch + dpTotal * e, -90.0F, 90.0F);
+      this.smYaw = yaw;
+      this.smPitch = pitch;
+      RotationComponent.update(new Rotation(yaw, pitch), 360.0F, 360.0F, 360.0F, 360.0F, 0, 1, false);
+   }
+
+   private boolean glmOn() {
+      return this.glmTest.isSelected();
+   }
+
+   /** Микродрожь руки: две частоты на ось, плавная, без рывков между тиками. */
+   private float glmNoise(int channel, double t) {
+      return (float)(Math.sin(t * 2.7 + this.gtPhases[channel]) * 0.6 + Math.sin(t * 7.3 + this.gtPhases[channel + 2]) * 0.4);
+   }
+
+   /**
+    * Ротация «GLM Test»: каждый рывок — синусоида от старта к цели (медленно-быстро-мягко),
+    * скорость руки слегка гуляет, перед новым рывком случайная пауза-«реакция», редкий перелёт
+    * с коррекцией назад, дрожь поверх траектории. Управляет камерой напрямую кадр за кадром.
+    */
+   private void glmTestRotation(Rotation angle) {
+      long now = System.currentTimeMillis();
+      boolean restart = !this.gtActive || this.target != this.gtTarget || now - this.gtLastMs > 200L;
+      this.gtTarget = this.target;
+      this.gtLastMs = now;
+      if (restart) {
+         // начинаем с того, куда игрок смотрит сейчас: прошлое наведение не смешивается
+         if (!this.gtActive) {
+            this.gtYaw = mc.player.getYaw();
+            this.gtPitch = mc.player.getPitch();
+         }
+
+         this.gtActive = true;
+         this.gtOvershooting = false;
+         this.gtCorrection = false;
+         this.gtOriginYaw = this.gtYaw;
+         this.gtOriginPitch = this.gtPitch;
+         // человеческая реакция: короткая случайная пауза перед первым движением к цели
+         this.gtStartMs = now + 15L + (long)(Math.random() * 60.0);
+         this.gtDurMs = 0.0F;
+      }
+
+      // рывок ещё не рассчитан: строим его от старта к текущей точке цели
+      if (this.gtDurMs <= 0.0F && now >= this.gtStartMs) {
+         this.gtFlightYaw = MathHelper.wrapDegrees(angle.getYaw() - this.gtOriginYaw);
+         float dy = MathHelper.wrapDegrees(angle.getPitch() - this.gtOriginPitch);
+         // цель первой фазы — перелёт (если он назначен): уводим её за реальную точку
+         if (this.gtOvershooting) {
+            float over = this.glmOvershoot.getCurrent() / 100.0F * (0.5F + (float)Math.random() * 0.5F);
+            this.gtFlightYaw += this.gtFlightYaw * over;
+            dy += dy * over;
+         }
+
+         float dist = (float)Math.hypot((double)this.gtFlightYaw, (double)dy);
+         // корректировочный рывок после перелёта рука делает чуть быстрее — она «знает», что вернётся
+         float spd = this.glmSpeed.getCurrent() * (0.85F + (float)Math.random() * 0.3F) * (this.gtCorrection ? 1.2F : 1.0F);
+         float minMs = this.glmMinTicks.getCurrent() * 50.0F;
+         this.gtDurMs = Math.max(minMs, dist / Math.max(1.0F, spd) * 1000.0F);
+         this.gtFlightPitch = dy;
+      }
+
+      if (now < this.gtStartMs) {
+         // пауза-реакция: рука ещё не дёрнулась
+         return;
+      }
+
+      float p = MathHelper.clamp((float)(now - this.gtStartMs) / this.gtDurMs, 0.0F, 1.0F);
+      // остался угол до точки: на нём работают дрожь и мягкая посадка
+      float remain = (float)Math.hypot(MathHelper.wrapDegrees(angle.getYaw() - this.gtYaw), angle.getPitch() - this.gtPitch);
+      // прицел уже бьёт в хитбокс: рука стоит, никакой дрожи — ротация только мешает
+      boolean onTarget = RaytracingUtil.rayTrace(Vec3d.fromPolar(this.gtPitch, this.gtYaw), (double)this.distance.getCurrent() + 1.0D, this.target.getBoundingBox());
+      float e;
+      if (onTarget && !this.gtOvershooting) {
+         e = 1.0F;
+      } else {
+         // синусоидная кривая: большой рывок разгоняется и мягко гаснет, докрутка стартует сразу
+         e = remain > 20.0F ? 0.5F - 0.5F * (float)Math.cos(Math.PI * (double)p) : (float)Math.sin(Math.PI * 0.5 * (double)p);
+         // у цели ход дополнительно гаснет, но слабее — не опаздываем за ударом
+         if (this.glmSlowZone.getCurrent() > 0.0F && remain < this.glmSlowZone.getCurrent()) {
+            e *= 0.6F + 0.4F * remain / this.glmSlowZone.getCurrent();
+         }
+
+         e = Math.min(e, p);
+      }
+
+      float yaw = this.gtOriginYaw + this.gtFlightYaw * e;
+      float pitch = MathHelper.clamp(this.gtOriginPitch + this.gtFlightPitch * e, -90.0F, 90.0F);
+      // микродрожь руки поверх траектории: на цели её нет, у движущейся цели гаснет по мере доводки
+      if (!onTarget && this.glmJitter.getCurrent() > 0.0F) {
+         double t = (double)(now % 1000000) / 1000.0;
+         float jScale = MathHelper.clamp(remain / 15.0F, 0.15F, 1.0F);
+         yaw += this.glmNoise(0, t) * this.glmJitter.getCurrent() * jScale;
+         pitch = MathHelper.clamp(pitch + this.glmNoise(1, t) * this.glmJitter.getCurrent() * jScale, -90.0F, 90.0F);
+      }
+
+      // шаг как у мыши: сервер видит повороты кратные GCD
+      float gcd = Rotation.gcd();
+      yaw -= (yaw - this.gtYaw) % gcd;
+      pitch -= (pitch - this.gtPitch) % gcd;
+      this.gtYaw = yaw;
+      this.gtPitch = pitch;
+      RotationComponent.update(new Rotation(yaw, pitch), 360.0F, 360.0F, 360.0F, 360.0F, 0, 1, false);
+      if (p >= 1.0F) {
+         if (this.gtOvershooting) {
+            // перелетели: следующий рывок ведёт назад к реальной цели
+            this.gtOvershooting = false;
+            this.gtCorrection = true;
+            this.gtOriginYaw = this.gtYaw;
+            this.gtOriginPitch = this.gtPitch;
+            this.gtStartMs = now;
+            this.gtDurMs = 0.0F;
+         } else {
+            // цикл завершён: на цели стоим без пауз, доворот к живой цели делаем сразу
+            this.gtCorrection = false;
+            this.gtOriginYaw = this.gtYaw;
+            this.gtOriginPitch = this.gtPitch;
+            if (this.glmOvershoot.getCurrent() > 0.0F && !onTarget && this.randomFlick()) {
+               this.gtOvershooting = true;
+            }
+
+            this.gtStartMs = now + (onTarget ? 0L : (long)((float)Math.random() * 40.0F));
+            this.gtDurMs = 0.0F;
+         }
+      }
+
+   }
+
+   private boolean testOn() {
+      return this.testMode.isSelected();
+   }
+
+   /** Микродвижения руки: две частоты на ось, плавные, без резких скачков между тиками. */
+   private float testNoise(int channel, double t) {
+      return (float)(Math.sin(t * 1.9 + this.tsPhases[channel]) * 0.55 + Math.sin(t * 5.1 + this.tsPhases[channel + 2]) * 0.45);
+   }
+
+   /**
+    * Ротация «Test»: непрерывно и плавно следит за целью, как живая рука.
+    * Дважды сглаженное слежение: сначала рука разгоняется и ведёт к цели, у самой цели гаснет,
+    * вертикаль отстаёт от горизонтали, поверх — слабая дрожь. Шаг кратный GCD.
+    */
+   private void testRotation(Rotation angle) {
+      long now = System.currentTimeMillis();
+      if (this.tsTarget == null) {
+         this.tsYaw = mc.player.getYaw();
+         this.tsPitch = mc.player.getPitch();
+      }
+
+      if (this.target != this.tsTarget) {
+         this.tsTarget = this.target;
+         this.tsLastTargetMs = now;
+      }
+
+      float dt = Math.min(0.1F, Math.max(0.001F, (float)(now - this.tsLastMs) / 1000.0F));
+      this.tsLastMs = now;
+      // реакция человека: пауза перед первым движением к новой цели
+      if (now - this.tsLastTargetMs < (long)this.testReaction.getCurrent()) {
+         return;
+      }
+
+      float dyaw = MathHelper.wrapDegrees(angle.getYaw() - this.tsYaw);
+      float dpitch = angle.getPitch() - this.tsPitch;
+      float dist = (float)Math.hypot((double)dyaw, (double)dpitch);
+      boolean onTarget = RaytracingUtil.rayTrace(Vec3d.fromPolar(this.tsPitch, this.tsYaw), (double)this.distance.getCurrent() + 1.0D, this.target.getBoundingBox());
+      float speed = this.testSpeed.getCurrent();
+      if (this.testSlowZone.getCurrent() > 0.0F && dist < this.testSlowZone.getCurrent()) {
+         speed *= 0.3F + 0.7F * dist / this.testSlowZone.getCurrent();
+      }
+
+      float k = dist < 0.05F ? 1.0F : Math.min(1.0F, speed * dt / dist);
+      this.tsYaw += dyaw * k;
+      // вертикаль у человека отстаёт: коэффициент чуть меньше горизонтали
+      float kp = k * (1.0F - Math.min(0.5F, this.testPitchLag.getCurrent() / 400.0F));
+      this.tsPitch = MathHelper.clamp(this.tsPitch + dpitch * kp, -90.0F, 90.0F);
+      // дрожь руки: только пока ведём и не у самой цели
+      if (!onTarget && this.testJitter.getCurrent() > 0.0F && dist > this.testSlowZone.getCurrent()) {
+         double t = (double)(now % 1000000) / 1000.0;
+         this.tsYaw += this.testNoise(0, t) * this.testJitter.getCurrent();
+         this.tsPitch = MathHelper.clamp(this.tsPitch + this.testNoise(1, t) * this.testJitter.getCurrent(), -90.0F, 90.0F);
+      }
+
+      // шаг как у мыши: сервер видит повороты, кратные GCD
+      float gcd = Rotation.gcd();
+      this.tsYaw -= this.tsYaw % gcd;
+      this.tsPitch -= this.tsPitch % gcd;
+      RotationComponent.update(new Rotation(this.tsYaw, this.tsPitch), 360.0F, 360.0F, 360.0F, 360.0F, 0, 1, false);
+   }
+
+   private boolean randomFlick() {
+      return Math.random() < 0.25;
    }
 
    private boolean customOn() {
@@ -561,6 +1027,15 @@ public final class Aura extends Module {
             stepPitch = MathHelper.clamp(dp * part, -pitchSpeed * factor * dt, pitchSpeed * factor * dt);
          } else {
             float t = this.cAccel.getCurrent() <= 0.0F ? 1.0F : Math.min(1.0F, (this.cMoveTicks + 1.0F) / this.cAccel.getCurrent());
+            if (this.cInterp.is("Синусоидная")) {
+               // новое движение или цель уехала дальше старта: запоминаем, откуда стартуем
+               if (this.cMoveTicks <= 0.0F || angle > this.cStartDist) {
+                  this.cStartDist = Math.max(angle, 0.5F);
+               }
+
+               // прогресс по пути: 0 у старта, 1 у цели — синусоида проходит весь путь целиком
+               t = MathHelper.clamp(1.0F - angle / this.cStartDist, 0.0F, 1.0F);
+            }
             float ease;
             if (this.cInterp.is("Кубическая")) {
                ease = t < 0.5F ? 4.0F * t * t * t : 1.0F - (float)Math.pow((double)(-2.0F * t + 2.0F), 3.0) / 2.0F;
@@ -630,7 +1105,26 @@ public final class Aura extends Module {
    }
 
    /** Ждать ли падения для крита: в быстрых режимах и с пакетными критами на земле — нет. */
+   /** Комбо включено и есть цель: удар не отнимает у тебя скорость и спринт. */
+   /** Дистанция атаки: для кольца на земле (визуал AttackRange). */
+   public float attackRange() {
+      return this.distance.getCurrent();
+   }
+
+   /** Текущая цель ауры или null: кольцо подсвечивает, когда цель внутри радиуса. */
+   public LivingEntity visualTarget() {
+      return this.target;
+   }
+
+      public boolean comboActive() {
+      return this.isEnabled() && this.sprintReset.isEnabled() && this.target != null;
+   }
+
    private boolean waitsForCrit() {
+      if (this.comboNoCrits.isEnabled()) {
+         return false;
+      }
+
       if (!this.attackSpeed.is("Перезарядка") && !this.attackSpeed.is("Быстрая перезарядка")) {
          return false;
       }
@@ -648,6 +1142,11 @@ public final class Aura extends Module {
       } else if ((!mc.player.isGliding() || !this.target.isGliding()) && mc.player.getEyePos().distanceTo(MultipointUtils.getNearestPoint(this.target, (double)this.distance.getCurrent())) > (double)this.distance.getCurrent()) {
          return false;
       } else {
+         // Neuro бьёт только когда прицел уже на хитбоксе — иначе удары уходят в воздух
+         if (this.neuro.isSelected() && !mc.player.isGliding() && !this.target.isGliding() && !RaytracingUtil.rayTrace(mc.player.getRotationVector(), (double)this.distance.getCurrent(), this.target.getBoundingBox())) {
+            return false;
+         }
+
          return this.none.isSelected() || !this.raycastCheck.isEnabled() || RaytracingUtil.rayTrace(mc.player.getRotationVector(), (double)this.distance.getCurrent(), this.target.getBoundingBox()) || mc.targetedEntity != null || mc.player.isGliding() || this.target.isGliding();
       }
    }
@@ -743,6 +1242,7 @@ public final class Aura extends Module {
 
    public void onDisable() {
       Pain.getInstance().getModuleManager().setAcceleration(0.0F);
+      this.smTarget = null;
       super.onDisable();
    }
 }

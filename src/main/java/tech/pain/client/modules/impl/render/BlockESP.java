@@ -199,7 +199,7 @@ public final class BlockESP extends Module {
          } finally {
             this.scanning = false;
          }
-      }, "Pain-BlockESP");
+      }, "Forgotten-BlockESP");
       thread.setDaemon(true);
       thread.start();
    }

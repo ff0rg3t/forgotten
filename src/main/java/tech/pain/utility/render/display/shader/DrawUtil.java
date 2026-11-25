@@ -38,9 +38,9 @@ public final class DrawUtil implements IWindow {
    private static GlProgram gradientRectangleProgram;
    private static GlProgram blurProgram;
    private static GlProgram metaballsProgram;
+   private static GlProgram liquidProgram;
    private static GlProgram distortProgram;
    public static GlProgram impactProgram;
-   public static GlProgram skyProgram;
    private static GlProgram lensRainProgram;
    private static final CustomRenderTarget buffer = new CustomRenderTarget(false);
    private static final Supplier<SimpleFramebuffer> TEMP_FBO_SUPPLIER = Suppliers.memoize(() -> {
@@ -59,9 +59,9 @@ public final class DrawUtil implements IWindow {
       gradientRectangleProgram = new GlProgram(Pain.id("gradient_rectangle/data"), VertexFormats.POSITION_COLOR);
       blurProgram = new GlProgram(Pain.id("blur/data"), VertexFormats.POSITION_COLOR);
       metaballsProgram = new GlProgram(Pain.id("metanoise/data"), VertexFormats.POSITION_COLOR);
+      liquidProgram = new GlProgram(Pain.id("liquid/data"), VertexFormats.POSITION_COLOR);
       distortProgram = new GlProgram(Pain.id("distort/data"), VertexFormats.POSITION_COLOR);
       impactProgram = new GlProgram(Pain.id("impact/data"), VertexFormats.POSITION_COLOR);
-      skyProgram = new GlProgram(Pain.id("sky/data"), VertexFormats.POSITION_COLOR);
       lensRainProgram = new GlProgram(Pain.id("lensrain/data"), VertexFormats.POSITION_COLOR);
    }
 
@@ -342,6 +342,53 @@ public final class DrawUtil implements IWindow {
       bb.vertex(mat, x, y + h, 0.0F).color(255, 255, 255, 255);
       bb.vertex(mat, x + w, y + h, 0.0F).color(255, 255, 255, 255);
       bb.vertex(mat, x + w, y, 0.0F).color(255, 255, 255, 255);
+      BufferRenderer.drawWithGlobalProgram(bb.end());
+      drawEnd();
+      matrices.pop();
+   }
+
+   /**
+    * Жидкая панель: чёрная заливка, край и блик перетекают волнами.
+    */
+   public static void drawLiquidPanel(MatrixStack matrices, float x, float y, float width, float height, BorderRadius radius, float time, ColorRGBA bgColor, ColorRGBA edgeColor, ColorRGBA sheenColor) {
+      drawLiquidPanel(matrices, x, y, width, height, radius, time, bgColor, edgeColor, sheenColor, x, y);
+   }
+
+   /** Панель с эффектом жидкости. offsetX/offsetY — позиция панели на экране, чтобы волны шли по всему HUD. */
+   public static void drawLiquidPanel(MatrixStack matrices, float x, float y, float width, float height, BorderRadius radius, float time, ColorRGBA bgColor, ColorRGBA edgeColor, ColorRGBA sheenColor, float offsetX, float offsetY) {
+      if (liquidProgram == null || liquidProgram.backingProgram == null) {
+         // шейдер недоступен — рисуем похожий вид вручную: чёрная панель и ползущий блик
+         drawRoundedRect(matrices, x, y, width, height, radius, bgColor);
+         float flow = (float)(Math.sin(time * 0.6283185D) * 0.5D + 0.5D);
+         float band = width * 0.35F;
+         float center = x - band + flow * (width + 2.0F * band);
+         ColorRGBA clear = new ColorRGBA(255, 255, 255, 0);
+         float left = Math.max(x, center - band / 2.0F);
+         float right = Math.min(x + width, center + band / 2.0F);
+         if (right > left) {
+            drawRoundedRect(matrices, left, y, right - left, height, radius, Gradient.of(clear, clear, sheenColor, sheenColor));
+         }
+
+         return;
+      }
+
+      matrices.push();
+      Matrix4f mat = matrices.peek().getPositionMatrix();
+      liquidProgram.use();
+      liquidProgram.findUniform("Size").set(width, height);
+      liquidProgram.findUniform("Offset").set(offsetX, offsetY);
+      liquidProgram.findUniform("Radius").set(radius.topLeftRadius(), radius.bottomLeftRadius(), radius.topRightRadius(), radius.bottomRightRadius());
+      liquidProgram.findUniform("Time").set(time);
+      liquidProgram.findUniform("BgColor").set((float)bgColor.getRed() / 255.0F, (float)bgColor.getGreen() / 255.0F, (float)bgColor.getBlue() / 255.0F, (float)bgColor.getAlpha() / 255.0F);
+      liquidProgram.findUniform("EdgeColor").set((float)edgeColor.getRed() / 255.0F, (float)edgeColor.getGreen() / 255.0F, (float)edgeColor.getBlue() / 255.0F, (float)edgeColor.getAlpha() / 255.0F);
+      liquidProgram.findUniform("SheenColor").set((float)sheenColor.getRed() / 255.0F, (float)sheenColor.getGreen() / 255.0F, (float)sheenColor.getBlue() / 255.0F, (float)sheenColor.getAlpha() / 255.0F);
+      liquidProgram.findUniform("Smoothness").set(0.9F);
+      drawSetup();
+      BufferBuilder bb = RenderSystem.renderThreadTesselator().begin(DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+      bb.vertex(mat, x, y, 0.0F).color(255, 255, 255, 255);
+      bb.vertex(mat, x, y + height, 0.0F).color(255, 255, 255, 255);
+      bb.vertex(mat, x + width, y + height, 0.0F).color(255, 255, 255, 255);
+      bb.vertex(mat, x + width, y, 0.0F).color(255, 255, 255, 255);
       BufferRenderer.drawWithGlobalProgram(bb.end());
       drawEnd();
       matrices.pop();
@@ -677,12 +724,25 @@ public final class DrawUtil implements IWindow {
    private static long blurCopyAt;
    private static int blurCopyW;
    private static int blurCopyH;
+   // своя копия экрана только для стекла: искажение и капли пишут в общий временный буфер
+   private static SimpleFramebuffer blurFbo;
 
    public static void drawBlur(MatrixStack matrices, float x, float y, float width, float height, float blurRadius, BorderRadius borderRadius, ColorRGBA color) {
+      // без рабочего шейдера размытие просто пропускаем — декоративный эффект
+      // не должен обрывать отрисовку всего интерфейса
+      if (blurProgram == null || !blurProgram.isLoaded() || blurProgram.findUniform("BlurRadius") == null) {
+         return;
+      }
+
       Framebuffer MAIN_FBO = MinecraftClient.getInstance().getFramebuffer();
-      SimpleFramebuffer fbo = (SimpleFramebuffer)TEMP_FBO_SUPPLIER.get();
+      if (blurFbo == null) {
+         blurFbo = new SimpleFramebuffer(MAIN_FBO.textureWidth, MAIN_FBO.textureHeight, false);
+      }
+
+      SimpleFramebuffer fbo = blurFbo;
       if (fbo.textureWidth != MAIN_FBO.textureWidth || fbo.textureHeight != MAIN_FBO.textureHeight) {
          fbo.resize(MAIN_FBO.textureWidth, MAIN_FBO.textureHeight);
+         blurCopyAt = 0L;
       }
 
       matrices.push();
@@ -690,12 +750,15 @@ public final class DrawUtil implements IWindow {
       RenderSystem.enableBlend();
       RenderSystem.defaultBlendFunc();
       RenderSystem.disableCull();
-      // копия экрана одна на кадр: все стеклянные панели HUD размывают одну и ту же картинку
+      // копия экрана одна на кадр: все стеклянные панели размывают одну и ту же картинку
       long now = System.nanoTime();
       if (now - blurCopyAt > 2000000L || blurCopyW != fbo.textureWidth || blurCopyH != fbo.textureHeight) {
+         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+         RenderSystem.disableDepthTest();
          fbo.beginWrite(false);
          MAIN_FBO.draw(fbo.textureWidth, fbo.textureHeight);
          MAIN_FBO.beginWrite(false);
+         RenderSystem.enableDepthTest();
          blurCopyAt = now;
          blurCopyW = fbo.textureWidth;
          blurCopyH = fbo.textureHeight;

@@ -83,7 +83,7 @@ public final class ClaudeFeed extends Module {
                }
             }
          }
-      }, "Pain-ClaudeFeed");
+      }, "Forgotten-ClaudeFeed");
       thread.setDaemon(true);
       thread.start();
    }

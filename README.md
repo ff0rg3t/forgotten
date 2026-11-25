@@ -1,6 +1,6 @@
-# Pain Client
+# Forgotten
 
-Клиент для Minecraft **1.21.4** на Fabric. Версия 1.2.2.
+Клиент для Minecraft **1.21.4** на Fabric.
 
 ## Что внутри
 
@@ -10,7 +10,7 @@
 - **Pet** — питомцы Claw'd и Mauser: бегают за игроком, спят, едят, летают на джетпаке; чисто визуальные.
 - **Claw'd** — превращает игрока в Claw'd (только на своём экране).
 - **SkyShader**, **Weather**, **CustomFog**, **Browser3D**, **TargetESP** с 3D-моделями.
-- **Pain Shaders** — свой шейдерпак и модуль `Shaders`; Iris и Sodium встроены в мод, ставить отдельно не нужно.
+- **Forgotten Shaders** — свой шейдерпак и модуль `Shaders`; Iris и Sodium встроены в мод, ставить отдельно не нужно.
 - **Weather** — свой дождь, снег и гроза только на твоём экране: струи со всплесками, капли на стекле, блеск мокрых поверхностей.
 - **Небо «Атмосфера»** в `SkyShader` — объёмные облака, солнце, луна, звёзды, молнии.
 - **HitFlash**, **ChinaHat**, **Halo**, **BlockHighlight**, **HitMarker**, **Vignette**, **Minimap**.
@@ -25,7 +25,7 @@
 ./gradlew build
 ```
 
-Готовый мод: `build/libs/Pain.v<версия>.jar`. Положи его в папку `mods` вместе с Fabric API.
+Готовый мод: `build/libs/Forgotten.v<версия>.jar`. Положи его в папку `mods` вместе с Fabric API.
 
 ## Необязательные зависимости (Linux)
 
@@ -37,7 +37,7 @@
 
 ## Что ещё лежит в репозитории
 
-- `shaderpack/pain-shaders/` — исходники шейдерпака Pain Shaders (собирается скриптом `release.py`).
+- `shaderpack/pain-shaders/` — исходники шейдерпака Forgotten Shaders (собирается скриптом `release.py`).
 - `site/` — сайт и сервер аккаунтов, `loader/` и `launcher/` — загрузчик и лаунчер на Rust.
 - `tools/` — мост для ИИ-агентов (`mcp-server`), тестовая копия игры (`testgame`), сборка рекламных роликов (`ad`).
 

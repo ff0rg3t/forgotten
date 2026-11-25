@@ -9,6 +9,10 @@ noperspective in vec2 texcoord;
 layout(location = 0) out vec4 SmaaEdges;
 
 void main() {
+    #ifndef SMAA
+        SmaaEdges = vec4(0);
+        return;
+    #endif
     ivec2 GlobalPos = ivec2(gl_FragCoord.xy);
     vec2 Pos = gl_FragCoord.xy;
     vec2 Texcoord = texcoord;

@@ -36,12 +36,12 @@ import tech.pain.utility.render.level.ParticleShapes;
 @ModuleAnnotation(
    name = "Cosmetics",
    category = Category.RENDER,
-   description = "Свой плащ (Pain, перелив темы, неон) и светящиеся крылья"
+   description = "Свой плащ (Forgotten, перелив темы, неон) и светящиеся крылья"
 )
 public final class Cosmetics extends Module {
    public static final Cosmetics INSTANCE = new Cosmetics();
    private static final Identifier CAPE = Identifier.of("pain", "cosmetics/cape");
-   private final ModeSetting cape = new ModeSetting("Плащ", "Pain", "Тема", "Неон", "Выкл");
+   private final ModeSetting cape = new ModeSetting("Плащ", "forgotten", "Тема", "Неон", "Выкл");
    private final BooleanSetting wings = new BooleanSetting("Крылья", true);
    private final NumberSetting wingSize = new NumberSetting("Размер крыльев", 1.0F, 0.5F, 1.6F, 0.05F, (java.util.function.Supplier<Boolean>)() -> this.wings.isEnabled());
    private final NumberSetting wingAlpha = new NumberSetting("Яркость крыльев", 0.7F, 0.2F, 1.0F, 0.05F, (java.util.function.Supplier<Boolean>)() -> this.wings.isEnabled());
@@ -67,7 +67,7 @@ public final class Cosmetics extends Module {
 
    /** Рисует текстуру плаща 64×32: перед — 10×16 пикселей в (1,1), зад — в (12,1), края вокруг. */
    private void paint() {
-      boolean animated = !this.cape.is("Pain");
+      boolean animated = !this.cape.is("forgotten");
       long now = System.currentTimeMillis();
       if (this.cape.get().equals(this.painted) && (!animated || now - this.paintedAt < 80L) && this.texture != null) {
          return;
@@ -108,17 +108,36 @@ public final class Cosmetics extends Module {
       this.paintedAt = now;
    }
 
+   /** маска готической f (NewRocker) 12x16 для плаща */
+   private static final String[] LETTER_F = {
+      "......###...",
+      "...#########",
+      "..####.####.",
+      "..####......",
+      "..####......",
+      "..####......",
+      "..#######...",
+      ".########...",
+      "..####......",
+      "..####......",
+      "..####......",
+      "..####......",
+      "..####......",
+      "..####......",
+      "..####......",
+      ".######....."
+   };
+
    private int capePixel(float u, float v, int c1, int c2, float time) {
-      if (this.cape.is("Pain")) {
-         // чёрный сверху, красный снизу, по центру лого: шестиугольник из шести клиньев
+      if (this.cape.is("forgotten")) {
+         // чёрный сверху, красный снизу, по центру — готическая f
          int base = mix(0x0D0D10, 0xB0121A, MathHelper.clamp(v * 1.2F - 0.1F, 0.0F, 1.0F));
-         float lx = (u - 0.5F) * 2.0F;
-         float ly = (v - 0.42F) * 2.0F * 1.6F;
-         float r = (float)Math.sqrt((double)(lx * lx + ly * ly));
-         float ang = (float)Math.atan2((double)ly, (double)lx);
-         float sector = ang / 1.0472F - (float)Math.floor((double)(ang / 1.0472F));
-         boolean wedge = r < 0.82F && r > 0.22F && Math.abs(sector - 0.5F) < 0.4F;
-         return wedge ? mix(0xE01414, 0xFF5A5A, MathHelper.clamp(1.0F - v, 0.0F, 1.0F) * 0.5F) : base;
+         float gx = (u - 0.33F) / 0.34F * 12.0F;
+         float gy = (v - 0.06F) / 0.88F * 16.0F;
+         int ix = (int)gx;
+         int iy = (int)gy;
+         boolean letter = ix >= 0 && ix < 12 && iy >= 0 && iy < 16 && LETTER_F[iy].charAt(ix) == '#';
+         return letter ? mix(0xE01414, 0xFF5A5A, MathHelper.clamp(1.0F - v, 0.0F, 1.0F) * 0.5F) : base;
       } else if (this.cape.is("Тема")) {
          // перелив двух цветов темы с бегущими диагональными полосами
          float wave = 0.5F + 0.5F * MathHelper.sin((u + v) * 6.0F - time * 2.0F);

@@ -54,10 +54,10 @@ public final class MenuStyle implements IMinecraft {
    }
 
    private static boolean pain() {
-      return CoolInterface.INSTANCE.painLook();
+      return CoolInterface.INSTANCE.forgottenLook();
    }
 
-   private static final float R = 3.0F;
+   private static final float R = 5.0F;
 
    /** Вид «Pain»: плотная тёмная плашка, тонкий обод; при наведении обод и полоска снизу цвета темы. */
    private static void painBox(MatrixStack m, float x, float y, float w, float h, boolean hovered, float a) {
@@ -91,7 +91,7 @@ public final class MenuStyle implements IMinecraft {
          context.draw();
          MatrixStack m = context.getMatrices();
          Theme theme = Pain.getInstance().getThemeManager().getCurrentTheme();
-         BorderRadius r = BorderRadius.all(Math.min(7.0F, (float)h / 2.0F));
+         BorderRadius r = BorderRadius.all(Math.min(9.0F, (float)h / 2.0F));
          float a = alpha * (active ? 1.0F : 0.5F);
          HudStyle.glass(m, (float)x, (float)y, (float)w, (float)h, r, a, false);
          if (hovered && active) {
@@ -137,7 +137,7 @@ public final class MenuStyle implements IMinecraft {
          context.draw();
          MatrixStack m = context.getMatrices();
          Theme theme = Pain.getInstance().getThemeManager().getCurrentTheme();
-         BorderRadius r = BorderRadius.all(Math.min(7.0F, (float)h / 2.0F));
+         BorderRadius r = BorderRadius.all(Math.min(9.0F, (float)h / 2.0F));
          DrawUtil.drawRoundedRect(m, (float)x, (float)y, (float)w, (float)h, r, new ColorRGBA(20, 22, 32, 130.0F * alpha));
          DrawUtil.drawRoundedRect(m, (float)x, (float)y, (float)w, (float)h, r, new ColorRGBA(255, 255, 255, 14.0F * alpha));
          float fill = Math.max((float)h, (float)((double)w * Math.max(0.0, Math.min(1.0, value))));
@@ -159,7 +159,7 @@ public final class MenuStyle implements IMinecraft {
          try {
             context.draw();
             MatrixStack m = context.getMatrices();
-            BorderRadius r = BorderRadius.all(4.0F);
+            BorderRadius r = BorderRadius.all(6.0F);
             DrawUtil.drawRoundedRect(m, (float)x + 6.0F, (float)y, (float)w - 12.0F, (float)h, r, new ColorRGBA(9, 9, 13, 175));
             DrawUtil.drawRoundedBorder(m, (float)x + 6.0F, (float)y, (float)w - 12.0F, (float)h, -0.5F, r, new ColorRGBA(255, 255, 255, 18));
             return true;
@@ -172,12 +172,45 @@ public final class MenuStyle implements IMinecraft {
       try {
          context.draw();
          MatrixStack m = context.getMatrices();
-         BorderRadius r = BorderRadius.all(8.0F);
+         BorderRadius r = BorderRadius.all(10.0F);
          HudStyle.glass(m, (float)x + 6.0F, (float)y, (float)w - 12.0F, (float)h, r, 1.0F, mc.world != null);
          return true;
       } catch (Throwable e) {
          fail(e);
          return false;
+      }
+   }
+
+   /** Панель ванильного контейнера (инвентарь, сундук): тот же вид, что у главного меню. */
+   public static void screenPanel(DrawContext context, float x, float y, float w, float h) {
+      try {
+         context.draw();
+         MatrixStack m = context.getMatrices();
+         BorderRadius r = BorderRadius.all(10.0F);
+         if (pain()) {
+            ColorRGBA top = new ColorRGBA(18, 18, 24, 215);
+            ColorRGBA bottom = new ColorRGBA(11, 11, 15, 225);
+            DrawUtil.drawShadow(m, x, y + 1.0F, w, h, 10.0F, r, new ColorRGBA(0, 0, 0, 90));
+            DrawUtil.drawRoundedRect(m, x, y, w, h, r, Gradient.of(top, bottom, top, bottom));
+            DrawUtil.drawRoundedBorder(m, x, y, w, h, -0.5F, r, new ColorRGBA(255, 255, 255, 26));
+         } else {
+            HudStyle.glass(m, x, y, w, h, r, 1.0F, true);
+         }
+      } catch (Throwable e) {
+         fail(e);
+      }
+   }
+
+   /** Ячейка слота: скруглённая тёмная выемка вместо квадрата из текстуры. */
+   public static void slotCell(DrawContext context, float x, float y, float size) {
+      try {
+         context.draw();
+         MatrixStack m = context.getMatrices();
+         BorderRadius r = BorderRadius.all(4.0F);
+         DrawUtil.drawRoundedRect(m, x, y, size, size, r, new ColorRGBA(0, 0, 0, 70));
+         DrawUtil.drawRoundedBorder(m, x, y, size, size, -0.5F, r, new ColorRGBA(255, 255, 255, 18));
+      } catch (Throwable e) {
+         fail(e);
       }
    }
 
@@ -262,7 +295,7 @@ public final class MenuStyle implements IMinecraft {
       }
    }
 
-   public static boolean painLook() {
+   public static boolean forgottenLook() {
       return enabled() && pain();
    }
 }

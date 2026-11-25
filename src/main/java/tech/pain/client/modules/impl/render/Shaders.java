@@ -22,12 +22,12 @@ import tech.pain.client.modules.api.setting.impl.NumberSetting;
 @ModuleAnnotation(
    name = "Shaders",
    category = Category.RENDER,
-   description = "Встроенные шейдеры Pain Shaders: тени, отражения, свечение, размытие в движении"
+   description = "Встроенные шейдеры Forgotten Shaders: тени, отражения, свечение, размытие в движении"
 )
 public final class Shaders extends Module {
    public static final Shaders INSTANCE = new Shaders();
-   private final ModeSetting pack = new ModeSetting("Шейдер", "Pain Shaders");
-   private final ModeSetting profile = new ModeSetting("Качество", "Pain", "Быстро", "Красиво", "Максимум");
+   private final ModeSetting pack = new ModeSetting("Шейдер", "Forgotten Shaders");
+   private final ModeSetting profile = new ModeSetting("Качество", "forgotten", "Быстро", "Красиво", "Максимум");
    private final BooleanSetting shadows = new BooleanSetting("Тени от солнца", false);
    private final BooleanSetting bloom = new BooleanSetting("Свечение", true);
    private final BooleanSetting motionBlur = new BooleanSetting("Размытие в движении", true);
@@ -35,6 +35,7 @@ public final class Shaders extends Module {
    private String applied = "";
    private long changedAt;
    private String pending = "";
+   private boolean irisPending;
 
    private Shaders() {
    }
@@ -58,6 +59,11 @@ public final class Shaders extends Module {
 
    @EventTarget
    public void onUpdate(EventUpdate event) {
+      // включение на старте может прийти раньше, чем Iris создаст свой конфиг, — повторяем в тике
+      if (this.irisPending) {
+         this.setIris(true);
+      }
+
       // настройку могли покрутить несколько раз подряд — перезагружаем шейдеры один раз, когда она устоялась
       String now = this.options();
       if (!now.equals(this.pending)) {
@@ -76,15 +82,17 @@ public final class Shaders extends Module {
       boolean fancy = this.profile.is("Красиво") || max;
       sb.append("BLOOM=").append(this.bloom.isEnabled() && !fast).append('\n');
       sb.append("CLOUD_STYLE=").append(fast ? 0 : 1).append('\n');
+      // 2 — полное качество (12 шагов по облаку), 6 — 4 шага (втрое дешевле), 9 — минимум
+      sb.append("CLOUD_QUALITY=").append(fast ? 6 : max ? 2 : fancy ? 2 : 3).append('\n');
       sb.append("WATER_NORMALS=").append(fancy).append('\n');
       sb.append("REFLECTIONS=").append(fast ? 0 : max ? 2 : fancy ? 3 : 1).append('\n');
       sb.append("TAA_MODE=").append(max ? 1 : 0).append('\n');
-      sb.append("SMAA=").append(max).append('\n');
-      sb.append("GODRAYS=").append(max).append('\n');
+      // SMAA и DOF — отдельные проходы: в лёгком режиме они вообще выключаются
+      sb.append("SMAA=").append(!fast).append('\n');
+      sb.append("DOF=").append(!fast).append('\n');
       sb.append("SSAO=").append(max).append('\n');
-      sb.append("USE_LQ_DEPTH=").append(max).append('\n');
-      sb.append("IMAGE_SHARPENING=").append(max).append('\n');
       sb.append("DYNAMIC_SHADOWS=").append(this.shadows.isEnabled()).append('\n');
+      sb.append("DYNAMIC_SHARPENING=").append(max).append('\n');
       // блеск из Weather: под шейдерами это лужи с отражениями, чем сильнее — тем их больше
       float shine = WeatherControl.INSTANCE.shineLevel();
       sb.append("PUDDLES=").append(!fast).append('\n');
@@ -94,9 +102,20 @@ public final class Shaders extends Module {
          sb.append("REFLECT_SUN=true\n");
       }
 
-      sb.append("MOTION_BLUR=").append(this.motionBlur.isEnabled()).append('\n');
+      sb.append("MOTION_BLUR=").append(this.motionBlur.isEnabled() && !CameraRecorder.INSTANCE.blurOff()).append('\n');
       sb.append("MOTION_BLUR_STRENGTH=").append(String.format(java.util.Locale.ROOT, "%.1f", this.motionBlurStrength.getCurrent())).append('\n');
+      // наше небо перекрывает скайбокс пака: без этого deferred пака добавил бы его поверх
+      boolean customSky = SkyShader.INSTANCE.isEnabled() && SkyShader.INSTANCE.overridePackSkybox.isEnabled();
+      sb.append("CUSTOM_SKYBOXES=").append(customSky).append('\n');
+      sb.append("CUSTOM_SKY=").append(customSky).append('\n');
       return sb.toString();
+   }
+
+   /** Применить настройки сразу (без ожидания), если модуль включён. */
+   public void refreshNow() {
+      if (this.isEnabled()) {
+         this.apply(false);
+      }
    }
 
    private void apply(boolean force) {
@@ -110,12 +129,80 @@ public final class Shaders extends Module {
          Files.createDirectories(file.getParent());
          Files.writeString(file, now, StandardCharsets.UTF_8);
       } catch (Exception e) {
-         System.err.println("[Pain] Не удалось записать настройки шейдеров: " + e);
+         System.err.println("[Forgotten] Не удалось записать настройки шейдеров: " + e);
       }
 
       this.applied = now;
       this.pending = now;
       this.setIris(true);
+   }
+
+   /**
+    * Опция пака для другого модуля: дописывается в файл настроек, остальное не трогается.
+    * Так «SkyShader» гасит скайбокс пака, чтобы поверх был свой.
+    */
+   public void setPackOption(String key, boolean value) {
+      try {
+         String packName = ShaderBootstrap.PACK;
+         if (FabricLoader.getInstance().isModLoaded("iris")) {
+            try {
+               Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
+               Object config = iris.getMethod("getIrisConfig").invoke(null);
+               if (config != null) {
+                  java.util.Optional<?> opt = (java.util.Optional<?>) config.getClass().getMethod("getShaderPackName").invoke(config);
+                  if (opt != null && opt.isPresent()) {
+                     packName = (String) opt.get();
+                  }
+               }
+            } catch (Throwable ignored) {
+            }
+         }
+
+         Path file = FabricLoader.getInstance().getGameDir().resolve("shaderpacks").resolve(packName + ".txt");
+         java.util.List<String> lines = Files.exists(file) ? Files.readAllLines(file, StandardCharsets.UTF_8) : new java.util.ArrayList<>();
+         String line = key + "=" + value;
+         boolean found = false;
+
+         for (int i = 0; i < lines.size(); ++i) {
+            if (lines.get(i).startsWith(key + "=")) {
+               lines.set(i, line);
+               found = true;
+               break;
+            }
+         }
+
+         if (!found) {
+            lines.add(line);
+         }
+
+         Files.createDirectories(file.getParent());
+         Files.writeString(file, String.join("\n", lines) + "\n", StandardCharsets.UTF_8);
+         this.reloadIris();
+      } catch (Exception e) {
+         System.err.println("[Forgotten] Не удалось записать опцию шейдеров " + key + ": " + e);
+      }
+   }
+
+   /** Перечитать шейдеры Iris (он отдельный мод, поэтому через рефлексию). */
+   private void reloadIris() {
+      if (!FabricLoader.getInstance().isModLoaded("iris")) {
+         return;
+      }
+
+      try {
+         Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
+         Object config = iris.getMethod("getIrisConfig").invoke(null);
+         if (config == null) {
+            this.irisPending = true;
+            return;
+         }
+
+         if (config.getClass().getMethod("areShadersEnabled").invoke(config) == Boolean.TRUE) {
+            iris.getMethod("reload").invoke(null);
+         }
+      } catch (Throwable t) {
+         System.err.println("[Forgotten] Iris не перечитал настройки: " + t.getCause());
+      }
    }
 
    private void setIris(boolean enabled) {
@@ -126,6 +213,13 @@ public final class Shaders extends Module {
       try {
          Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
          Object config = iris.getMethod("getIrisConfig").invoke(null);
+         if (config == null) {
+            // Iris ещё не поднял конфиг (включение модуля на старте) — повторим в тике
+            this.irisPending = enabled;
+            return;
+         }
+
+         this.irisPending = false;
          config.getClass().getMethod("setShadersEnabled", boolean.class).invoke(config, enabled);
          if (enabled) {
             config.getClass().getMethod("setShaderPackName", String.class).invoke(config, ShaderBootstrap.PACK);
@@ -135,7 +229,7 @@ public final class Shaders extends Module {
          iris.getMethod("reload").invoke(null);
       } catch (Throwable t) {
          Throwable cause = t.getCause() == null ? t : t.getCause();
-         System.err.println("[Pain] Iris не переключился: " + cause);
+         System.err.println("[Forgotten] Iris не переключился: " + cause);
       }
    }
 }

@@ -30,7 +30,7 @@ import tech.pain.utility.render.display.shader.GlProgram;
 public enum Pain implements ClientModInitializer {
    INSTANCE;
 
-   public static final String NAME = "Pain";
+   public static final String NAME = "Forgotten";
    public static final String VER = "";
    public static final String TYPE = "DEV";
    private static final String MOD_ID = "Pain".toLowerCase();
@@ -40,6 +40,8 @@ public enum Pain implements ClientModInitializer {
    private MenuScreen menuScreen;
    private MenuScreen rockMenuScreen;
    private tech.pain.client.screens.menu.tabs.TabsMenuScreen tabsMenuScreen;
+   private tech.pain.client.screens.menu.tabs.NewTabsMenuScreen newTabsMenuScreen;
+   private tech.pain.client.screens.menu.qwen.QwenTestMenuScreen qwenTestMenuScreen;
    private ScriptManager scriptManager;
    private ServerHandler serverHandler;
    private FriendManager friendManager;
@@ -71,7 +73,7 @@ public enum Pain implements ClientModInitializer {
       initialized = true;
       
       try {
-         DIRECTORY = new File(MinecraftClient.getInstance().runDirectory, "Pain");
+         DIRECTORY = new File(MinecraftClient.getInstance().runDirectory, "Forgotten");
          if (!DIRECTORY.exists()) {
             DIRECTORY.mkdirs();
          }
@@ -93,6 +95,7 @@ public enum Pain implements ClientModInitializer {
          this.commandManager = new CommandManager();
          this.scriptManager = new ScriptManager();
          tech.pain.base.mcp.PainMcp.init();
+         tech.pain.base.presence.PainPresence.start();
          try {
             this.discordManager = new DiscordManager();
             tech.pain.client.modules.impl.misc.DiscordStatus.sync();
@@ -116,7 +119,7 @@ public enum Pain implements ClientModInitializer {
          DrawUtil.initializeShaders();
       } catch (Exception e) {
          e.printStackTrace();
-         throw new RuntimeException("Pain initialization failed", e);
+         throw new RuntimeException("Forgotten initialization failed", e);
       }
    }
 
@@ -156,7 +159,23 @@ public enum Pain implements ClientModInitializer {
    @Generated
    public MenuScreen getMenuScreen() {
       tech.pain.client.modules.api.setting.impl.ModeSetting style = tech.pain.client.modules.impl.render.Menu.INSTANCE.style;
-      if (style.is("Tabs") || style.is("Liquid Tabs")) {
+      if (style.is("Qwen Test")) {
+         if (this.qwenTestMenuScreen == null) {
+            this.qwenTestMenuScreen = new tech.pain.client.screens.menu.qwen.QwenTestMenuScreen();
+         }
+
+         return this.qwenTestMenuScreen;
+      }
+
+      if (style.is("New Tabs")) {
+         if (this.newTabsMenuScreen == null) {
+            this.newTabsMenuScreen = new tech.pain.client.screens.menu.tabs.NewTabsMenuScreen();
+         }
+
+         return this.newTabsMenuScreen;
+      }
+
+       if (style.is("Tabs") || style.is("Aurora Tabs") || style.is("Liquid Tabs") || style.is("Test Tabs") || style.is("Maximized") || style.is("Dark Alpha")) {
          if (this.tabsMenuScreen == null) {
             this.tabsMenuScreen = new tech.pain.client.screens.menu.tabs.TabsMenuScreen();
          }

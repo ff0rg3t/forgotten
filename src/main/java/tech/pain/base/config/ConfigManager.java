@@ -112,7 +112,7 @@ public class ConfigManager {
       if (configName == null) {
          return null;
       } else {
-         return (new File(configDirectory, configName + "." + "Pain".toLowerCase())).exists() ? new Config(configName) : null;
+         return (new File(configDirectory, configName + ".pain")).exists() ? new Config(configName) : null;
       }
    }
 

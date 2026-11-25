@@ -3,6 +3,7 @@ package tech.pain.client.modules.impl.render;
 import com.darkmagician6.eventapi.EventTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
@@ -17,11 +18,13 @@ import tech.pain.client.modules.api.ModuleAnnotation;
 import tech.pain.client.modules.api.setting.impl.BooleanSetting;
 import tech.pain.client.modules.api.setting.impl.ColorSetting;
 import tech.pain.client.modules.api.setting.impl.ModeSetting;
+import tech.pain.client.modules.api.setting.impl.NumberSetting;
 import tech.pain.utility.render.display.base.color.ColorRGBA;
 
 /**
  * Chams: модель существа заливается цветом и (по желанию) видна сквозь стены.
- * Заливка — ровный цвет вместо скина; Подкраска — скин остаётся, но окрашен; Перелив — цвета темы.
+ * Заливка — ровный цвет вместо скина; Подкраска — скин остаётся, но окрашен; Перелив — цвета темы;
+ * Скан — по модели бегут яркие полосы: цвет каждой вершины считается по её высоте и времени.
  * Сквозь стены модель рисуется со сдвигом глубины к камере, поэтому блоки её не перекрывают.
  */
 @ModuleAnnotation(
@@ -34,7 +37,9 @@ public final class Chams extends Module {
    private static final Identifier WHITE = Identifier.of("pain", "chams_white");
    private static boolean whiteReady;
    private static boolean offsetActive;
-   private final ModeSetting mode = new ModeSetting("Режим", "Заливка", "Подкраска", "Перелив");
+   private final ModeSetting mode = new ModeSetting("Режим", "Заливка", "Подкраска", "Перелив", "Скан");
+   private final NumberSetting scanSpeed = new NumberSetting("Скорость скана", 1.4F, 0.2F, 5.0F, 0.1F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Скан"));
+   private final NumberSetting scanBands = new NumberSetting("Плотность полос", 2.2F, 0.5F, 6.0F, 0.1F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Скан"));
    private final ColorSetting color = new ColorSetting("Цвет", new ColorRGBA(255, 40, 40, 200), () -> !this.mode.is("Перелив"));
    private final BooleanSetting glow = new BooleanSetting("Светится (без теней)", true, () -> !this.mode.is("Подкраска"));
    private final BooleanSetting throughWalls = new BooleanSetting("Сквозь стены", true);
@@ -88,6 +93,15 @@ public final class Chams extends Module {
       }
    }
 
+   /** Для режима «Скан» оборачивает потребитель вершин: каждая вершина получает свой цвет по высоте. */
+   public VertexConsumer consumerFor(LivingEntityRenderState state, VertexConsumer consumer) {
+      if (!this.mode.is("Скан") || !this.applies(state)) {
+         return consumer;
+      }
+
+      return new ScanConsumer(consumer, this.color.getColor().getRGB(), (float)this.scanSpeed.getCurrent(), (float)this.scanBands.getCurrent());
+   }
+
    /** Перед отрисовкой существа: сдвигаем глубину к камере, чтобы стены не перекрывали модель. */
    public void beginThroughWalls(LivingEntityRenderState state, VertexConsumerProvider consumers) {
       if (!this.throughWalls.isEnabled() || !this.applies(state) || !(consumers instanceof VertexConsumerProvider.Immediate immediate)) {
@@ -113,5 +127,65 @@ public final class Chams extends Module {
 
       RenderSystem.polygonOffset(0.0F, 0.0F);
       RenderSystem.disablePolygonOffset();
+   }
+
+   /** Перекрашивает вершины модели: тёмная база и бегущие светлые полосы по высоте. */
+   private static final class ScanConsumer implements VertexConsumer {
+      private final VertexConsumer delegate;
+      private final int argb;
+      private final float speed;
+      private final float bands;
+      private float height;
+
+      ScanConsumer(VertexConsumer delegate, int argb, float speed, float bands) {
+         this.delegate = delegate;
+         this.argb = argb;
+         this.speed = speed;
+         this.bands = bands;
+      }
+
+      @Override
+      public VertexConsumer vertex(float x, float y, float z) {
+         this.height = y;
+         this.delegate.vertex(x, y, z);
+         return this;
+      }
+
+      @Override
+      public VertexConsumer color(int r, int g, int b, int a) {
+         // полоса: синус по высоте, бежит вверх со временем, острый пик — как у сканера
+         double t = (double)System.currentTimeMillis() / 1000.0;
+         double wave = 0.5 + 0.5 * Math.sin((double)this.height * (double)this.bands * 2.0 - t * (double)this.speed * 4.0);
+         float k = 0.35F + 0.65F * (float)Math.pow(wave, 6.0);
+         int br = (int)(((this.argb >> 16) & 0xFF) * k);
+         int bg = (int)(((this.argb >> 8) & 0xFF) * k);
+         int bb = (int)((this.argb & 0xFF) * k);
+         this.delegate.color(br, bg, bb, a);
+         return this;
+      }
+
+      @Override
+      public VertexConsumer texture(float u, float v) {
+         this.delegate.texture(u, v);
+         return this;
+      }
+
+      @Override
+      public VertexConsumer overlay(int u, int v) {
+         this.delegate.overlay(u, v);
+         return this;
+      }
+
+      @Override
+      public VertexConsumer light(int u, int v) {
+         this.delegate.light(u, v);
+         return this;
+      }
+
+      @Override
+      public VertexConsumer normal(float x, float y, float z) {
+         this.delegate.normal(x, y, z);
+         return this;
+      }
    }
 }

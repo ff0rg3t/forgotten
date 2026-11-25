@@ -44,7 +44,7 @@ public class PainServersScreen extends Screen implements IMinecraft {
    private static final float SCALE = 2.0F;
    private static final float ROW = 34.0F;
    private static final ExecutorService PINGS = Executors.newFixedThreadPool(4, runnable -> {
-      Thread thread = new Thread(runnable, "Pain-ServerPing");
+      Thread thread = new Thread(runnable, "Forgotten-ServerPing");
       thread.setDaemon(true);
       return thread;
    });
@@ -240,7 +240,7 @@ public class PainServersScreen extends Screen implements IMinecraft {
       float h = Math.min(sh - 40.0F, 380.0F);
       float x = (sw - w) / 2.0F;
       float y = (sh - h) / 2.0F + (1.0F - appear) * 10.0F;
-      HudStyle.glass(m, x, y, w, h, BorderRadius.all(12.0F), appear, true);
+      HudStyle.glass(m, x, y, w, h, BorderRadius.all(4.0F), appear, true);
       ctx.drawText(Fonts.BOLD.getFont(11.0F), "Серверы", x + 12.0F, y + 10.0F, new ColorRGBA(255, 255, 255, alpha));
       String who = "аккаунт: " + mc.getSession().getUsername();
       ctx.drawText(Fonts.REGULAR.getFont(7.0F), who, x + w - Fonts.REGULAR.getWidth(who, 7.0F) - 12.0F, y + 13.0F, new ColorRGBA(210, 210, 225, (int)(190.0F * appear)));
@@ -293,8 +293,8 @@ public class PainServersScreen extends Screen implements IMinecraft {
             DrawUtil.drawRoundedRect(m, cx + 14.5F, cy + 14.5F, 7.0F, 7.0F, BorderRadius.all(3.5F), new ColorRGBA(12, 12, 18, 255.0F * appear));
             DrawUtil.drawRoundedRect(m, cx + 15.5F, cy + 15.5F, 5.0F, 5.0F, BorderRadius.all(2.5F), dot.withAlpha(255.0F * appear));
          } else {
-            DrawUtil.drawRoundedRect(m, cx, cy, 20.0F, 20.0F, BorderRadius.all(10.0F), new ColorRGBA(255, 255, 255, 26.0F * appear));
-            DrawUtil.drawRoundedBorder(m, cx, cy, 20.0F, 20.0F, -0.5F, BorderRadius.all(10.0F), dot.withAlpha(220.0F * appear));
+            DrawUtil.drawRoundedRect(m, cx, cy, 20.0F, 20.0F, BorderRadius.all(4.0F), new ColorRGBA(255, 255, 255, 26.0F * appear));
+            DrawUtil.drawRoundedBorder(m, cx, cy, 20.0F, 20.0F, -0.5F, BorderRadius.all(4.0F), dot.withAlpha(220.0F * appear));
             String letter = info.name.isEmpty() ? "?" : info.name.substring(0, 1).toUpperCase();
             ctx.drawText(Fonts.BOLD.getFont(9.0F), letter, cx + 10.0F - Fonts.BOLD.getWidth(letter, 9.0F) / 2.0F, cy + 5.5F, new ColorRGBA(255, 255, 255, alpha));
          }

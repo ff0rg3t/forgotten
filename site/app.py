@@ -30,8 +30,10 @@ PORT = int(os.environ.get("SERVER_PORT") or os.environ.get("PORT") or 8080)
 
 SESSION_DAYS = 30
 MAX_BODY = 16 * 1024
-USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,16}$")
+USERNAME_RE = re.compile(r"[A-Za-z0-9_]{3,16}")
 EDITIONS = ("free", "alpha")
+PRESENCE_TTL = 300          # игрок считается онлайн в Pain, если присылал heartbeat за последние 5 минут
+PRESENCE_NICK_RE = re.compile(r"[A-Za-z0-9_]{3,16}")
 # какие роли какую версию могут скачивать
 ACCESS = {"free": ("free", "alpha", "admin"), "alpha": ("alpha", "admin")}
 
@@ -69,6 +71,10 @@ def init_db():
                 expires INTEGER NOT NULL,
                 client TEXT
             );
+            CREATE TABLE IF NOT EXISTS presence (
+                nick TEXT PRIMARY KEY COLLATE NOCASE,
+                seen INTEGER NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS keys (
                 code TEXT PRIMARY KEY,
                 role TEXT NOT NULL,
@@ -91,16 +97,18 @@ def token_hash(token):
 
 
 def too_many(ip, limit=12, window=600):
-    """Не больше limit попыток входа или регистрации с одного адреса за window секунд."""
+    """Не больше limit попыток с одного адреса за window секунд. Сверх лимита попытки не копятся: память ограничена."""
     now = time.time()
     with _rate_lock:
         recent = [t for t in _attempts.get(ip, []) if now - t < window]
-        recent.append(now)
+        blocked = len(recent) >= limit
+        if not blocked:
+            recent.append(now)
         _attempts[ip] = recent
         if len(_attempts) > 5000:
             for key in [k for k, v in _attempts.items() if not v or now - v[-1] > window]:
                 _attempts.pop(key, None)
-        return len(recent) > limit
+        return blocked
 
 
 def build_info(edition):
@@ -128,6 +136,7 @@ def build_info(edition):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    timeout = 10
     server_version = "Pain"
     sys_version = ""
 
@@ -233,6 +242,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(200, {"ok": True, "builds": out})
         if path.startswith("/api/download/"):
             return self.download(path[len("/api/download/"):])
+        if path == "/api/presence":
+            return self.presence_list()
         if path.startswith("/api/"):
             return self.fail(404, "Нет такого метода")
         if path.startswith(("/data", "/builds")) or "/." in path:
@@ -246,11 +257,43 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]
-        routes = {"/api/register": self.register, "/api/login": self.login, "/api/logout": self.logout, "/api/redeem": self.redeem, "/api/password": self.change_password}
+        routes = {
+            "/api/register": self.register,
+            "/api/login": self.login,
+            "/api/logout": self.logout,
+            "/api/redeem": self.redeem,
+            "/api/password": self.change_password,
+            "/api/presence": self.presence_ping,
+        }
         handler = routes.get(path)
         if handler is None:
             return self.fail(404, "Нет такого метода")
         return handler()
+
+    def presence_ping(self):
+        # heartbeat клиента Pain: только ник, без пароля и токена; свой счётчик, чтобы не делить лимит с входом
+        if too_many("presence:" + self.client_ip(), limit=20, window=600):
+            return self.fail(429, "Слишком часто")
+        data = self.read_json()
+        if data is None:
+            return self.fail(400, "Неверный запрос")
+        nick = str(data.get("nick") or "")
+        if not PRESENCE_NICK_RE.match(nick):
+            return self.fail(400, "Неверный ник")
+        now = int(time.time())
+        with _db_lock, db() as con:
+            con.execute(
+                "INSERT INTO presence (nick, seen) VALUES (?, ?) ON CONFLICT(nick) DO UPDATE SET seen = excluded.seen",
+                (nick, now),
+            )
+            con.execute("DELETE FROM presence WHERE seen < ?", (now - PRESENCE_TTL * 4,))
+        return self.send_json(200, {"ok": True})
+
+    def presence_list(self):
+        cutoff = int(time.time()) - PRESENCE_TTL
+        with _db_lock, db() as con:
+            rows = con.execute("SELECT nick FROM presence WHERE seen >= ? ORDER BY seen DESC LIMIT 2000", (cutoff,)).fetchall()
+        return self.send_json(200, {"ok": True, "nicks": [row["nick"] for row in rows]})
 
     def register(self):
         if too_many(self.client_ip()):

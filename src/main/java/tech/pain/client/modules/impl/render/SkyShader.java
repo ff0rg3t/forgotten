@@ -51,7 +51,7 @@ import tech.pain.utility.render.display.base.color.ColorRGBA;
 )
 public final class SkyShader extends Module {
    public static final SkyShader INSTANCE = new SkyShader();
-   private final ModeSetting sky = new ModeSetting("Небо", "Атмосфера", "Deep Space", "Inside Galaxy", "Snow Field", "Black Void", "Свой файл");
+   private final ModeSetting sky = new ModeSetting("Небо", "Атмосфера", "Dreamcore", "Dreamcore Color", "Aurora BW", "Deep Space", "Inside Galaxy", "Snow Field", "Black Void", "Свой файл");
    private final NumberSetting cloudiness = new NumberSetting("Облачность", 0.5F, 0.0F, 1.0F, 0.05F, (Supplier<Boolean>)() -> this.sky.is("Атмосфера"));
    private final ModeSetting cloudQuality = new ModeSetting("Качество облаков", (Supplier<Boolean>)() -> this.sky.is("Атмосфера"), "Среднее", "Низкое", "Высокое");
    private final BooleanSetting glare = new BooleanSetting("Блик солнца", true, () -> this.sky.is("Атмосфера"));
@@ -63,6 +63,9 @@ public final class SkyShader extends Module {
    private final NumberSetting rotation = new NumberSetting("Вращение", 0.3F, 0.0F, 3.0F, 0.05F);
    private final BooleanSetting stars = new BooleanSetting("Мерцающие звёзды", true);
    private final BooleanSetting hideBodies = new BooleanSetting("Скрыть солнце, луну и звёзды игры", true);
+   /** Пока включено, скайбокс и облака шейдерпака гаснут: иначе его deferred-проход добавляет их поверх нашего неба. */
+   public final BooleanSetting overridePackSkybox = new BooleanSetting("Перекрывать скайбокс шейдеров", true);
+   private boolean packSkyboxApplied;
    private final Map<String, Sky> skies = new HashMap<>();
    private float[] starData;
    private long customChecked;
@@ -135,7 +138,7 @@ public final class SkyShader extends Module {
                MemoryUtil.memFree(file);
             }
          }
-      }, "Pain-Sky-Decode");
+      }, "Forgotten-Sky-Decode");
       t.setDaemon(true);
       t.start();
    }
@@ -147,7 +150,7 @@ public final class SkyShader extends Module {
          this.customChecked = now;
 
          try {
-            Path dir = mc.runDirectory.toPath().resolve("Pain").resolve("sky");
+            Path dir = mc.runDirectory.toPath().resolve("Forgotten").resolve("sky");
             Files.createDirectories(dir);
             Path file;
 
@@ -235,9 +238,46 @@ public final class SkyShader extends Module {
    }
 
    /** Вызывается из миксина на месте ванильного неба; матрица вида уже повёрнута как камера. */
+   private String lastDebug;
+
+   private void debug(String message) {
+      if (!message.equals(this.lastDebug)) {
+         this.lastDebug = message;
+         System.out.println("[Forgotten] небо: " + message);
+      }
+   }
+
    public void drawDome() {
-      if (this.sky.is("Атмосфера") && this.drawAtmosphere()) {
-         return;
+      if (this.sky.is("Атмосфера")) {
+         boolean ok = this.drawAtmosphere();
+         this.debug("Атмосфера → " + ok + " (программа " + (this.rawPrograms.get("sky") != null) + ")");
+         if (ok) {
+            return;
+         }
+      }
+
+      if (this.sky.is("Aurora BW")) {
+         boolean ok = this.drawAurora();
+         this.debug("Aurora BW → " + ok + " (программа " + (this.rawPrograms.get("aurora") != null) + ")");
+         if (ok) {
+            return;
+         }
+      }
+
+      if (this.sky.is("Dreamcore")) {
+         boolean ok = this.drawDreamcore("dreamcore");
+         this.debug("Dreamcore → " + ok + " (программа " + (this.rawPrograms.get("dreamcore") != null) + ")");
+         if (ok) {
+            return;
+         }
+      }
+
+      if (this.sky.is("Dreamcore Color")) {
+         boolean ok = this.drawDreamcore("dreamcore_color");
+         this.debug("Dreamcore Color → " + ok + " (программа " + (this.rawPrograms.get("dreamcore_color") != null) + ")");
+         if (ok) {
+            return;
+         }
       }
 
       double time = (double)System.currentTimeMillis() / 1000.0;
@@ -301,7 +341,7 @@ public final class SkyShader extends Module {
       }
 
       BufferRenderer.drawWithGlobalProgram(bb.end());
-      if (this.stars.isEnabled() && (this.sky.is("Black Void") || !textured)) {
+      if (this.stars.isEnabled() && this.sky.is("Black Void")) {
          this.drawStars(mat, time, c1, bright);
       }
 
@@ -309,9 +349,44 @@ public final class SkyShader extends Module {
       RenderSystem.enableCull();
    }
 
+   @Override
+   public void onEnable() {
+      super.onEnable();
+      if (this.overridePackSkybox.isEnabled()) {
+         this.packSkyboxApplied = true;
+         Shaders.INSTANCE.setPackOption("CUSTOM_SKYBOXES", true);
+         Shaders.INSTANCE.setPackOption("CUSTOM_SKY", true);
+      }
+   }
+
    /** Блик в объективе: когда солнце в кадре и ничем не закрыто, от него по экрану расходится мягкое зарево и цепочка бликов. */
+   @Override
+   public void onDisable() {
+      super.onDisable();
+      // нашего неба больше нет — скайбокс пака пусть работает как обычно
+      this.packSkyboxApplied = false;
+      Shaders.INSTANCE.setPackOption("CUSTOM_SKYBOXES", false);
+      Shaders.INSTANCE.setPackOption("CUSTOM_SKY", false);
+   }
+
+   /** Галочку крутят в меню — сразу пишем её в настройки пака, чтобы Iris перечитал их. */
+   @com.darkmagician6.eventapi.EventTarget
+   public void onUpdate(tech.pain.base.events.impl.player.EventUpdate event) {
+      this.syncPackSkybox();
+   }
+
+   private void syncPackSkybox() {
+      boolean want = this.isEnabled() && this.overridePackSkybox.isEnabled();
+      if (this.packSkyboxApplied != want) {
+         this.packSkyboxApplied = want;
+         Shaders.INSTANCE.setPackOption("CUSTOM_SKYBOXES", want);
+         Shaders.INSTANCE.setPackOption("CUSTOM_SKY", want);
+      }
+   }
+
    @com.darkmagician6.eventapi.EventTarget
    public void onRender2D(tech.pain.base.events.impl.render.EventRender2D event) {
+      this.syncPackSkybox();
       if (mc.world == null || mc.player == null || !this.sky.is("Атмосфера") || !this.glare.isEnabled() || mc.options.hudHidden) {
          return;
       }
@@ -424,10 +499,91 @@ public final class SkyShader extends Module {
       return this.isEnabled() && this.sky.is("Атмосфера");
    }
 
+   /** Кэш собранных программ: под Iris загрузчик Minecraft незнакомые ключи не отдаёт. */
+   private final java.util.Map<String, tech.pain.utility.render.display.shader.RawProgram> rawPrograms = new java.util.HashMap<>();
+
+   private tech.pain.utility.render.display.shader.RawProgram raw(String key, String vertex, String fragment) {
+      if (this.rawPrograms.containsKey(key)) {
+         return this.rawPrograms.get(key);
+      }
+
+      tech.pain.utility.render.display.shader.RawProgram program = tech.pain.utility.render.display.shader.RawProgram.load(vertex, fragment);
+      this.rawPrograms.put(key, program);
+      return program;
+   }
+
+   /** Общая часть небесных шейдеров: матрицы, куб вокруг камеры, состояние GL. */
+   private void beginRawSky(tech.pain.utility.render.display.shader.RawProgram program) {
+      RenderSystem.depthMask(false);
+      RenderSystem.disableCull();
+      RenderSystem.disableBlend();
+      RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+      program.use();
+      program.matrix("ProjMat", RenderSystem.getProjectionMatrix());
+      program.matrix("ModelViewMat", RenderSystem.getModelViewMatrix());
+      program.uniform4f("ColorModulator", 1.0F, 1.0F, 1.0F, 1.0F);
+      program.uniform1f("Time", (float)(System.currentTimeMillis() % 3600000L) / 1000.0F * (0.3F + this.rotation.getCurrent()));
+   }
+
+   private void endRawSky() {
+      tech.pain.utility.render.display.shader.SkyCube.draw();
+      int error = org.lwjgl.opengl.GL11.glGetError();
+      if (error != 0) {
+         this.debug("GL error " + error);
+      }
+
+      org.lwjgl.opengl.GL20.glUseProgram(0);
+      RenderSystem.depthMask(true);
+      RenderSystem.enableCull();
+   }
+
+   /**
+    * Небо «Aurora BW»: чёрно-белое сияние над горным хребтом и мерцающие звёзды.
+    * Считается шейдером по направлению взгляда, поэтому не зависит от текстур и не мылится.
+    */
+   private boolean drawAurora() {
+      if (mc.world == null) {
+         return false;
+      }
+
+      tech.pain.utility.render.display.shader.RawProgram program = this.raw("aurora", "sky/vertex.vsh", "aurora/fragment.fsh");
+      if (program == null) {
+         return false;
+      }
+
+      this.beginRawSky(program);
+      this.endRawSky();
+      return true;
+   }
+
+   /**
+    * Небо «Dreamcore» и «Dreamcore Color»: всё считает свой шейдер по направлению взгляда,
+    * поэтому небо бесшовное и не зависит от текстур.
+    */
+   private boolean drawDreamcore(String variant) {
+      if (mc.world == null) {
+         return false;
+      }
+
+      tech.pain.utility.render.display.shader.RawProgram program = this.raw(variant, "sky/vertex.vsh", variant + "/fragment.fsh");
+      if (program == null) {
+         return false;
+      }
+
+      this.beginRawSky(program);
+      program.uniform2f("Resolution", (float)mc.getWindow().getFramebufferWidth(), (float)mc.getWindow().getFramebufferHeight());
+      this.endRawSky();
+      return true;
+   }
+
    /** Небо, которое целиком считает шейдер sky: солнце, луна, звёзды, облака, пасмурность в дождь. */
    private boolean drawAtmosphere() {
-      tech.pain.utility.render.display.shader.GlProgram program = tech.pain.utility.render.display.shader.DrawUtil.skyProgram;
-      if (mc.world == null || program == null || program.use() == null) {
+      if (mc.world == null) {
+         return false;
+      }
+
+      tech.pain.utility.render.display.shader.RawProgram program = this.raw("sky", "sky/vertex.vsh", "sky/fragment.fsh");
+      if (program == null) {
          return false;
       }
 
@@ -436,37 +592,15 @@ public final class SkyShader extends Module {
       float angle = mc.world.getSkyAngle(pt) * 6.2831855F;
       float rain = mc.world.getRainGradient(pt);
       float flash = mc.world.getLightningTicksLeft() > 0 ? 0.35F : 0.0F;
-      RenderSystem.depthMask(false);
-      RenderSystem.disableCull();
-      RenderSystem.disableBlend();
-      RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-      program.use();
-      program.findUniform("SunDir").set(-MathHelper.sin(angle), MathHelper.cos(angle), 0.0F);
-      program.findUniform("Time").set((float)(System.currentTimeMillis() % 3600000L) / 1000.0F * (0.3F + this.rotation.getCurrent()));
-      program.findUniform("Rain").set(rain);
-      program.findUniform("Clouds").set(this.cloudiness.getCurrent());
-      program.findUniform("Steps").set(this.cloudQuality.is("Низкое") ? 10.0F : this.cloudQuality.is("Высокое") ? 26.0F : 16.0F);
+      this.beginRawSky(program);
+      program.uniform3f("SunDir", -MathHelper.sin(angle), MathHelper.cos(angle), 0.0F);
+      program.uniform1f("Rain", rain);
+      program.uniform1f("Clouds", this.cloudiness.getCurrent());
+      program.uniform1f("Steps", this.cloudQuality.is("Низкое") ? 10.0F : this.cloudQuality.is("Высокое") ? 26.0F : 16.0F);
       float bolt = WeatherControl.INSTANCE.boltFlash();
-      program.findUniform("Flash").set(Math.max(flash, bolt * 0.22F));
-      program.findUniform("Bolt").set(WeatherControl.INSTANCE.boltAzimuth(), WeatherControl.INSTANCE.boltSeed(), bolt);
-      BufferBuilder bb = Tessellator.getInstance().begin(DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-      // куб вокруг камеры: шейдеру нужно только направление взгляда
-      float r = 100.0F;
-      float[][] faces = new float[][]{
-         {-r, r, -r, r, r, -r, r, r, r, -r, r, r}, {-r, -r, -r, -r, -r, r, r, -r, r, r, -r, -r},
-         {-r, -r, -r, r, -r, -r, r, r, -r, -r, r, -r}, {-r, -r, r, -r, r, r, r, r, r, r, -r, r},
-         {-r, -r, -r, -r, r, -r, -r, r, r, -r, -r, r}, {r, -r, -r, r, -r, r, r, r, r, r, r, -r}
-      };
-
-      for (float[] f : faces) {
-         for (int i = 0; i < 4; ++i) {
-            bb.vertex(f[i * 3], f[i * 3 + 1], f[i * 3 + 2]).color(-1);
-         }
-      }
-
-      BufferRenderer.drawWithGlobalProgram(bb.end());
-      RenderSystem.depthMask(true);
-      RenderSystem.enableCull();
+      program.uniform1f("Flash", Math.max(flash, bolt * 0.22F));
+      program.uniform3f("Bolt", WeatherControl.INSTANCE.boltAzimuth(), WeatherControl.INSTANCE.boltSeed(), bolt);
+      this.endRawSky();
       return true;
    }
 

@@ -1,0 +1,4 @@
+Main-Class: MCJLWeb
+Agent-Class: MCJLBootstrap
+Can-Redefine-Classes: true
+Can-Retransform-Classes: true

@@ -91,7 +91,7 @@ public class PotionsComponent extends DraggableHudElement {
          Theme theme = Pain.getInstance().getThemeManager().getCurrentTheme();
          HudStyle.panel(ctx.getMatrices(), posX, posY, this.widthAnimation.getValue(), 14.5F, 11.0F, BorderRadius.all(3.0F), new ColorRGBA(80, 80, 80, 255.0F * this.alpha.getValue()));
          HudStyle.separator(ctx.getMatrices(), posX + 15.0F, posY + 1.5F, 0.5F, 12.25F, BorderRadius.all(0.0F), new ColorRGBA(166, 166, 166, 255.0F * this.alpha.getValue()));
-         ctx.drawText(Fonts.ICONS2.getFont(7.0F), "\uf6e1", posX + 5.0F, posY + 5.0F, theme.getColor().withAlpha(255.0F * this.alpha.getValue()));
+         ctx.drawText(Fonts.ICONS2.getFont(7.0F), "\uf6e1", posX + 5.0F, posY + 5.0F, HudStyle.accent().withAlpha(255.0F * this.alpha.getValue()));
          ctx.drawText(Fonts.REGULAR.getFont(7.0F), "Potions", posX + 19.5F, posY + 4.75F, (new ColorRGBA(-1)).withAlpha(255.0F * this.alpha.getValue()));
          posY += 14.5F;
          if (this.s1.isEnabled()) {

@@ -142,6 +142,9 @@ vec3 get_atm_fog(vec3 Color, vec3 ScreenPos, vec3 PlayerPos, float Dist, float V
 }
 
 vec3 get_fog_main(vec3 ScreenPos, vec3 PlayerPos, vec3 Color, float Depth, vec3 SkyColor, float VdotL, float Dither, bool IsDH) {
+    #ifdef CUSTOM_SKYBOXES
+    if (Depth >= 1.0) return Color;
+    #endif
     float Dist = length(PlayerPos);
 
     if (Depth < 1) {

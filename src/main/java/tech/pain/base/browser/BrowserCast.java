@@ -26,7 +26,7 @@ public final class BrowserCast {
    private static long counter;
 
    static {
-      Runtime.getRuntime().addShutdownHook(new Thread(BrowserCast::stop, "Pain-Browser-Shutdown"));
+      Runtime.getRuntime().addShutdownHook(new Thread(BrowserCast::stop, "Forgotten-Browser-Shutdown"));
    }
 
    private BrowserCast() {
@@ -55,10 +55,10 @@ public final class BrowserCast {
          ProcessBuilder pb = new ProcessBuilder("/usr/bin/python3", "-u", script.toString(), "--app", app, "--max-width", String.valueOf(maxWidth), "--fps", String.valueOf(fps));
          Process proc = pb.start();
          process = proc;
-         Thread frames = new Thread(() -> readFrames(proc), "Pain-Browser-Frames");
+         Thread frames = new Thread(() -> readFrames(proc), "Forgotten-Browser-Frames");
          frames.setDaemon(true);
          frames.start();
-         Thread log = new Thread(() -> readLog(proc), "Pain-Browser-Log");
+         Thread log = new Thread(() -> readLog(proc), "Forgotten-Browser-Log");
          log.setDaemon(true);
          log.start();
       } catch (Exception e) {

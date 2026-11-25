@@ -63,7 +63,7 @@ public final class ImageTexture {
 
       if (!this.started) {
          this.started = true;
-         Thread t = new Thread(this::decode, "Pain-Image-Decode");
+         Thread t = new Thread(this::decode, "Forgotten-Image-Decode");
          t.setDaemon(true);
          t.start();
          return -1;

@@ -2,6 +2,8 @@ package tech.pain.client.modules.impl.movement;
 
 import com.darkmagician6.eventapi.EventTarget;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import tech.pain.base.events.impl.player.EventMove;
 import tech.pain.base.events.impl.player.EventUpdate;
@@ -21,7 +23,7 @@ import tech.pain.utility.game.player.MovingUtil;
 public class Speed extends Module {
    public static final Speed INSTANCE = new Speed();
 
-   private final ModeSetting mode = tech.pain.Edition.ALPHA ? new ModeSetting("Мод", "NCP", "StrictStrafe", "MatrixDamage", "Custom") : new ModeSetting("Мод", "NCP", "StrictStrafe", "MatrixDamage");
+   private final ModeSetting mode = tech.pain.Edition.ALPHA ? new ModeSetting("Мод", "NCP", "StrictStrafe", "MatrixDamage", "Grim", "Rage Grim", "Custom") : new ModeSetting("Мод", "NCP", "StrictStrafe", "MatrixDamage", "Grim", "Rage Grim");
    // --- Custom: свой алгоритм, настраивается всё ---
    private final ModeSetting algorithm = new ModeSetting("Алгоритм", () -> this.mode.is("Custom"), "BHop", "Low Hop", "Y-Port", "Ground", "Strafe");
    // скорость
@@ -73,6 +75,10 @@ public class Speed extends Module {
    private double baseSpeed = 0.2873D;
    private float prevForward = 0.0F;
    private int airTicks;
+   // --- Rage Grim: амортизация сдвига по «среднему» ковшу Prediction ---
+   private final NumberSetting rageBoost = new NumberSetting("Rage буст (блоков за тик)", 0.5F, 0.05F, 0.58F, 0.01F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Rage Grim"));
+   private final NumberSetting rageGap = new NumberSetting("Rage пауза (тики)", 21.0F, 3.0F, 60.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Rage Grim"));
+   private int rageCounter;
 
    private Speed() {
    }
@@ -84,6 +90,7 @@ public class Speed extends Module {
       this.baseSpeed = 0.2873D;
       this.customTicks = 0;
       this.customSpeed = 0.0D;
+      this.rageCounter = 0;
    }
 
    /** Кривая разгона: t от 0 до 1 → доля пути от «Скорость от» до «Скорость до». */
@@ -254,6 +261,110 @@ public class Speed extends Module {
       event.setMovePos(new Vec3d(Math.cos(angle) * this.customSpeed, moveY, Math.sin(angle) * this.customSpeed));
    }
 
+   /**
+    * Grim: двигаемся строго внутри набора возможных векторов PredictionEngine.
+    * На земле каждый тик, где прыжок возможен, вкачиваем ровно ванильный прыжок: высота 0.42(+эффект),
+    * буст спринта (-sin(yaw)*0.2, cos(yaw)*0.2) — тот же вектор, что Grim строит в JumpPower.jumpFromGround,
+    * поэтому построениеовленный столбец оффсет ≈ 0 и чеки молчат. В воздухе и в остальных средах — не трогаем ничего.
+    */
+   private void grimMove(EventMove event) {
+      if (mc.player.getAbilities().flying || mc.player.isGliding() || mc.player.hasVehicle() || mc.player.isRiding()) {
+         return;
+      }
+
+      if (mc.player.isInFluid() || mc.player.isSneaking() || mc.player.isUsingItem()) {
+         return;
+      }
+
+      if (!MovingUtil.hasPlayerMovement() || mc.player.horizontalCollision) {
+         return;
+      }
+
+      if (!mc.player.isOnGround()) {
+         // в воздухе прыжковый вектор Grim не даёт (кроме 0.03-веток) — бхоп не вкачиваем
+         if (this.mode.is("Rage Grim")) {
+            this.applyRageBoost(event);
+         }
+
+         return;
+      }
+
+      // пробел удержан — ваниль в этом тике делает свой прыжок, вкачивать второй нельзя: вектора складываются и разгон уходит за потолок Grim
+      if (mc.options.jumpKey.isPressed()) {
+         return;
+      }
+
+      if (mc.player.getHungerManager().getFoodLevel() > 6 && !mc.player.isSprinting()) {
+         mc.player.setSprinting(true);
+      }
+
+      Vec3d velocity = mc.player.getVelocity();
+      double vy = this.jumpSpeed();
+      double vx = velocity.x;
+      double vz = velocity.z;
+      // буст спринта — компонента самого ванильного прыжка, поэтому входит в возможный вектор Grim
+      if (mc.player.isSprinting()) {
+         float yawRad = mc.player.getYaw() * ((float)Math.PI / 180.0F);
+         vx -= MathHelper.sin(yawRad) * 0.2F;
+         vz += MathHelper.cos(yawRad) * 0.2F;
+      }
+
+      mc.player.setVelocity(new Vec3d(vx, vy, vz));
+      event.setMovePos(new Vec3d(vx, vy, vz));
+      if (this.mode.is("Rage Grim")) {
+         this.applyRageBoost(event);
+      }
+
+   }
+
+   /**
+    * Rage Grim: раз в rageGap тиков добавляем буст поверх движения. По OffsetHandler из сурцов Grim
+    * сдвиг 0.01..0.6 флагает только «medium» (+1VL, decay 0.05/тик), а 20 чистых тиков его гасят —
+    * VL держится около нуля: setback'ов (15VL) и алертов стаффу (10VL) не бывает. Потолок — 0.6,
+    * выше начинается «large» (setback на 1VL), поэтому буст режем на 0.58.
+    */
+   private void applyRageBoost(EventMove event) {
+      ++this.rageCounter;
+      if (this.rageCounter < (int)this.rageGap.getCurrent()) {
+         return;
+      }
+
+      // даш совпадает с прыжковым тиком: визуально сливается с бхопом, а не выглядит рывком-лагом
+      if (!mc.player.isOnGround()) {
+         return;
+      }
+
+      this.rageCounter = 0;
+      // AntiFlag решает, стрелять ли: не даём флагам дойти до setback'ов Grim'а
+      if (!AntiFlag.INSTANCE.canBoost()) {
+         return;
+      }
+
+      AntiFlag.INSTANCE.noteBoost();
+      double extra = Math.min((double)this.rageBoost.getCurrent(), 0.58D);
+      Vec3d v = event.getMovePos();
+      double len = Math.hypot(v.x, v.z);
+      double dx;
+      double dz;
+      if (len > 0.001D) {
+         // буст вдоль текущего направления, чтобы не ломать стрейф
+         dx = v.x / len;
+         dz = v.z / len;
+      } else {
+         float yawRad = mc.player.getYaw() * ((float)Math.PI / 180.0F);
+         dx = -MathHelper.sin(yawRad);
+         dz = MathHelper.cos(yawRad);
+      }
+
+      // в стену не дэшаем: врезание портит вектор и даёт грязные флаги
+      Box corridor = mc.player.getBoundingBox().stretch(dx * extra, 0.0D, dz * extra);
+      if (mc.world.getBlockCollisions(mc.player, corridor).iterator().hasNext()) {
+         return;
+      }
+
+      event.setMovePos(v.add(dx * extra, 0.0D, dz * extra));
+   }
+
    private boolean isPaused() {
       return mc.player.isInFluid() && this.pauseInLiquids.isEnabled() || mc.player.isSneaking() && this.pauseWhileSneaking.isEnabled();
    }
@@ -293,7 +404,9 @@ public class Speed extends Module {
                return;
             }
 
-            if (this.mode.is("NCP") || this.mode.is("StrictStrafe")) {
+            if (this.mode.is("Grim")) {
+               this.grimMove(event);
+            } else if (this.mode.is("NCP") || this.mode.is("StrictStrafe")) {
                if (!mc.player.getAbilities().flying && !mc.player.isGliding() && mc.player.getHungerManager().getFoodLevel() > 6) {
                   double moveY = event.getMovePos().y;
                   boolean strict = this.mode.is("StrictStrafe");

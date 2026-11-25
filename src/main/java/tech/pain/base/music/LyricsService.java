@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -32,8 +33,9 @@ public final class LyricsService {
    private static volatile String line = "";
    private static volatile boolean lineFinal = true;
    private static volatile long lineTime;
-   private static volatile String track = "";
-   private static volatile boolean playing;
+    private static volatile String track = "";
+    private static volatile String selectedPlayer = "";
+    private static volatile boolean playing;
    private static volatile boolean playerKnown;
    private static volatile String status = "";
    private static volatile String error;
@@ -57,7 +59,7 @@ public final class LyricsService {
    private static volatile boolean crashed;
 
    static {
-      Runtime.getRuntime().addShutdownHook(new Thread(LyricsService::stop, "Pain-Lyrics-Shutdown"));
+      Runtime.getRuntime().addShutdownHook(new Thread(LyricsService::stop, "Forgotten-Lyrics-Shutdown"));
    }
 
    private LyricsService() {
@@ -111,10 +113,10 @@ public final class LyricsService {
       windowSec = window;
       trackKey = "";
       lastCommand = "";
-      Thread boot = new Thread(() -> boot(session, engine, lang, model, window), "Pain-Lyrics-Boot");
+      Thread boot = new Thread(() -> boot(session, engine, lang, model, window), "Forgotten-Lyrics-Boot");
       boot.setDaemon(true);
       boot.start();
-      trackThread = new Thread(LyricsService::trackLoop, "Pain-Lyrics-Track");
+      trackThread = new Thread(LyricsService::trackLoop, "Forgotten-Lyrics-Track");
       trackThread.setDaemon(true);
       trackThread.start();
    }
@@ -170,7 +172,7 @@ public final class LyricsService {
          }
 
          debug("хелпер запущен pid=" + proc.pid() + " " + String.join(" ", cmd.subList(2, cmd.size())));
-         readerThread = new Thread(() -> readLoop(proc), "Pain-Lyrics-Reader");
+         readerThread = new Thread(() -> readLoop(proc), "Forgotten-Lyrics-Reader");
          readerThread.setDaemon(true);
          readerThread.start();
       } catch (Exception e) {
@@ -352,7 +354,7 @@ public final class LyricsService {
 
    /** Берём играющий плеер (Zen/Firefox, Spotify, mpv...), а не первый попавшийся. */
    private static void pollPlayer() throws Exception {
-      Process p = new ProcessBuilder("playerctl", "-a", "metadata", "--format", "{{status}}\t{{artist}}\t{{title}}\t{{position}}\t{{mpris:length}}").redirectErrorStream(true).start();
+       Process p = new ProcessBuilder("playerctl", "-a", "metadata", "--format", "{{status}}\t{{artist}}\t{{title}}\t{{position}}\t{{mpris:length}}\t{{playerName}}").redirectErrorStream(true).start();
       List<String[]> players = new ArrayList<>();
       try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
          String out;
@@ -385,6 +387,8 @@ public final class LyricsService {
       }
 
       playerKnown = true;
+      String name = chosen.length > 5 ? chosen[5].trim() : "";
+      selectedPlayer = name.startsWith("{{") ? "" : name;
       playing = "Playing".equalsIgnoreCase(chosen[0].trim());
       String artist = chosen.length > 1 ? chosen[1].trim() : "";
       String title = chosen.length > 2 ? chosen[2].trim() : "";
@@ -445,7 +449,7 @@ public final class LyricsService {
          if (key.equals(trackKey)) {
             syncedState = 3;
          }
-      }, "Pain-Lyrics-Lrc");
+      }, "Forgotten-Lyrics-Lrc");
       t.setDaemon(true);
       t.start();
    }
@@ -555,9 +559,42 @@ public final class LyricsService {
       return lineTime;
    }
 
-   public static String getTrack() {
-      return track;
-   }
+    public static String getTrack() {
+       return track;
+    }
+
+    /** Управление тем же MPRIS-плеером, откуда берём название трека. */
+    public static void control(String... args) {
+       List<String> cmd = new ArrayList<>();
+       cmd.add("playerctl");
+       String player = selectedPlayer;
+       if (!player.isEmpty()) {
+          cmd.add("-p");
+          cmd.add(player);
+       }
+       cmd.addAll(Arrays.asList(args));
+       try {
+          new ProcessBuilder(cmd).redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+       } catch (Exception ignored) {
+       }
+    }
+
+    public static void togglePlay() {
+       control("play-pause");
+    }
+
+    public static void nextTrack() {
+       control("next");
+    }
+
+    public static void previousTrack() {
+       control("previous");
+    }
+
+    /** Перемотка к абсолютной позиции в миллисекундах. */
+    public static void seekTo(long ms) {
+       control("set-position", String.format(java.util.Locale.US, "%.2f", Math.max(0L, ms) / 1000.0));
+    }
 
    public static boolean isPlaying() {
       return playing;

@@ -75,7 +75,12 @@ void main() {
         #endif
     }
 
-    if (Depth >= 0.56) { // Skip JUST the hand
+    #ifdef CUSTOM_SKYBOXES
+    if (Depth >= 0.56 && Depth < 1.0)
+    #else
+    if (Depth >= 0.56) // Skip JUST the hand
+    #endif
+    {
         Color.rgb = get_fog_main(ScreenPos, PlayerPos, Color.rgb, Depth, SkyColor, VdotL, Dither, IsDH);
         #if RAINBOWS > 0
             Color.rgb += get_rainbow(PlayerPos, PlayerPosN);

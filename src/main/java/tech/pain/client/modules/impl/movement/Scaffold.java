@@ -35,19 +35,66 @@ import tech.pain.utility.game.player.rotation.Rotation;
  * <li>Fast Bridge — взгляд строго назад, на краю блока сам приседает;</li>
  * <li>Smooth — плавно наводится на нужную грань;</li>
  * <li>Expand (HvH) — мгновенные повороты, блоки ставятся на несколько вперёд;</li>
+ * <li>Grim — расчёт на GrimAC: Grim обрабатывает клик раньше move-пакета того же тика, поэтому клик идёт только
+ * по уже отправленной ротации, и совпадает с его собственной рейтрацей (иначе десинк и ресинки глазов);</li>
  * <li>Grim Telly — готовый пресет настроек Custom, подобранных пользователем;</li>
+ * <li>Smooth Telly — тот же пресет, но поворот плавный: синусоида, как у плавной ротации Aura;</li>
+ * <li>Humanized — как строит живой человек: реакция на новую точку, разгон и торможение руки, перелёт,
+ * дрожание, неровные клики с паузами и промахами, присед на самом краю;</li>
  * <li>Custom — всё настраивается: углы, скорость поворота, тряска камеры, стрейфы, CPS.</li>
  * </ul>
  */
 @ModuleAnnotation(
    name = "Scaffold",
    category = Category.MOVEMENT,
-   description = "Строит мост под ногами: GodBridge, Fast Bridge, Smooth, Expand (HvH) и полностью настраиваемый Custom"
+   description = "Строит мост под ногами: GodBridge, Fast Bridge, Smooth, Expand (HvH), Grim, Telly-пресеты и полностью настраиваемый Custom"
 )
 public final class Scaffold extends Module {
    public static final Scaffold INSTANCE = new Scaffold();
    private static final double REACH = 4.5;
-   private final ModeSetting mode = new ModeSetting("Режим", "GodBridge", "Fast Bridge", "Smooth", "Expand (HvH)", "Grim Telly", "Custom");
+   private final ModeSetting mode = new ModeSetting("Режим", "GodBridge", "Fast Bridge", "Smooth", "Expand (HvH)", "Grim", "Grim Telly", "Smooth Telly", "Humanized", "Human", "Custom");
+   // «Smooth Telly»: настройки те же, что у плавной ротации Aura — синусоида от старого угла к новому
+   private final NumberSetting smSpeed = new NumberSetting("Макс. скорость поворота (°/с)", 360.0F, 60.0F, 1440.0F, 10.0F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Smooth Telly"));
+   private final NumberSetting smMinTicks = new NumberSetting("Мин. длина рывка (тики)", 6.0F, 1.0F, 20.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Smooth Telly"));
+   private float smYaw;
+   private float smPitch;
+   private float smOriginYaw;
+   private float smOriginPitch;
+   private float smDurMs;
+   private long smStartMs;
+   private boolean smActive;
+   // --- Humanized: рука живая, с реакцией, перелётом и неровными кликами ---
+   private final ModeSetting hAimPoint = new ModeSetting("Точка прицела", () -> this.mode.is("Humanized"), "Край грани", "Центр грани", "Случайно");
+   private final NumberSetting hReaction = new NumberSetting("Реакция на точку (мс)", 115.0F, 0.0F, 400.0F, 5.0F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Humanized"));
+   private final NumberSetting hSpeed = new NumberSetting("Макс. скорость руки (°/тик)", 26.0F, 5.0F, 80.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Humanized"));
+   private final NumberSetting hTremor = new NumberSetting("Дрожание руки (°)", 0.45F, 0.0F, 3.0F, 0.05F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Humanized"));
+   private final NumberSetting hOvershoot = new NumberSetting("Перелёт мимо точки (%)", 9.0F, 0.0F, 40.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Humanized"));
+   private final NumberSetting hCpsMin = new NumberSetting("Мин. CPS", 8.0F, 1.0F, 20.0F, 0.5F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Humanized"));
+   private final NumberSetting hCpsMax = new NumberSetting("Макс. CPS", 13.0F, 1.0F, 20.0F, 0.5F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Humanized"));
+   private final NumberSetting hMisclick = new NumberSetting("Промахи (%)", 4.0F, 0.0F, 25.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Humanized"));
+   private final NumberSetting hSwapDelay = new NumberSetting("Смена слота (мс)", 90.0F, 0.0F, 300.0F, 5.0F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Humanized"));
+   private final BooleanSetting hEagle = new BooleanSetting("Приседать на краю", true, () -> this.mode.is("Humanized"));
+   private Vec3d hPoint;
+   private BlockPos hSpot;
+   private long hReactAt;
+   private int hSwapSlot = -1;
+   private long hSwapAt;
+   private int hOverSign = 1;
+   private float hOverYaw;
+   private float hOverPitch;
+   private float hCommandYaw;
+   private float hCommandPitch;
+   private float hSpeedNow = 26.0F;
+   // --- Human: как Grim Telly, но рука человеческая и с края не падаем ---
+   private final NumberSetting huSpeed = new NumberSetting("Human: скорость руки (°/тик)", 38.0F, 5.0F, 90.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Human"));
+   private final NumberSetting huReaction = new NumberSetting("Human: реакция (мс)", 70.0F, 0.0F, 400.0F, 5.0F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Human"));
+   private final NumberSetting huTremor = new NumberSetting("Human: дрожание (°)", 0.25F, 0.0F, 3.0F, 0.05F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Human"));
+   private final NumberSetting huOvershoot = new NumberSetting("Human: перелёт (%)", 5.0F, 0.0F, 40.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Human"));
+   private final NumberSetting huCpsMin = new NumberSetting("Human: мин. CPS", 11.0F, 1.0F, 20.0F, 0.5F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Human"));
+   private final NumberSetting huCpsMax = new NumberSetting("Human: макс. CPS", 15.0F, 1.0F, 20.0F, 0.5F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Human"));
+   private final NumberSetting huBridge = new NumberSetting("Human: длина моста", 4.0F, 1.0F, 5.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Human"));
+   private final NumberSetting huMisclick = new NumberSetting("Human: промахи (%)", 2.0F, 0.0F, 25.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Human"));
+
    private final NumberSetting expand = new NumberSetting("Длина Expand", 3.0F, 1.0F, 6.0F, 1.0F, (java.util.function.Supplier<Boolean>)() -> this.mode.is("Expand (HvH)") || this.mode.is("Custom"));
    // --- Custom ---
    private final ModeSetting customAim = new ModeSetting("Взгляд", () -> this.mode.is("Custom"), "Диагональ 45°", "Строго назад", "Точно в грань");
@@ -76,6 +123,8 @@ public final class Scaffold extends Module {
    private float lastYaw;
    private float lastPitch;
    private boolean haveLast;
+   private float srvYaw;
+   private float srvPitch;
    private boolean sneaking;
    private float keptYaw;
    private float keptPitch = 76.0F;
@@ -104,10 +153,23 @@ public final class Scaffold extends Module {
          return new Profile(AIM_EXACT, 80.0F, 28.0F, 0.2F, 0.2F, 1.0F, 12.0F, 16.0F, false, true, 0);
       } else if (this.mode.is("Expand (HvH)")) {
          return new Profile(AIM_EXACT, 80.0F, 180.0F, 0.0F, 0.0F, 1.0F, 20.0F, 20.0F, false, false, (int)this.expand.getCurrent());
-      } else if (this.mode.is("Grim Telly")) {
+      } else if (this.mode.is("Grim")) {
+         // под Grim: точное наведение, клик только по уже отправленной ротации (см. strict-логику ниже)
+         return new Profile(AIM_EXACT, 80.0F, 180.0F, 0.0F, 0.0F, 1.0F, 12.0F, 20.0F, false, true, 0);
+      } else if (this.mode.is("Grim Telly") || this.mode.is("Smooth Telly")) {
          // пресет пользователя: его настройки Custom, сохранённые как готовый режим —
          // точное наведение в грань, поворот 133°/тик, без тряски, 12.5–14 CPS, до 5 блоков вперёд
          return new Profile(AIM_EXACT, 80.0F, 133.0F, 0.0F, 0.0F, 1.3F, 12.5F, 14.0F, false, true, 5);
+      } else if (this.mode.is("Human")) {
+         // как Grim Telly: точное наведение и мост вперёд, но рука ведёт плавно и с края не сходим
+         float lo = Math.min(this.huCpsMin.getCurrent(), this.huCpsMax.getCurrent());
+         float hi = Math.max(this.huCpsMin.getCurrent(), this.huCpsMax.getCurrent());
+         return new Profile(AIM_EXACT, 80.0F, this.huSpeed.getCurrent(), 0.0F, 0.0F, 1.0F, lo, hi, false, true, (int)this.huBridge.getCurrent());
+      } else if (this.mode.is("Humanized")) {
+         // точное наведение в грань, но поворот и клики задаёт отдельная «человеческая» логика
+         float lo = Math.min(this.hCpsMin.getCurrent(), this.hCpsMax.getCurrent());
+         float hi = Math.max(this.hCpsMin.getCurrent(), this.hCpsMax.getCurrent());
+         return new Profile(AIM_EXACT, 80.0F, this.hSpeed.getCurrent(), 0.0F, 0.0F, 1.0F, lo, hi, false, true, 0);
       } else if (this.mode.is("Custom")) {
          int aim = this.customAim.is("Диагональ 45°") ? AIM_DIAGONAL : (this.customAim.is("Строго назад") ? AIM_BACK : AIM_EXACT);
          float lo = Math.min(this.cpsMin.getCurrent(), this.cpsMax.getCurrent());
@@ -120,6 +182,44 @@ public final class Scaffold extends Module {
       }
    }
 
+   /** Плавный поворот «Smooth Telly»: от старого угла к новому идёт синусоида; длина рывка — по расстоянию, не быстрее «Макс. скорость». */
+   private Rotation smoothTo(float yaw, float pitch) {
+      long now = System.currentTimeMillis();
+      if (!this.smActive) {
+         this.smYaw = mc.player.getYaw();
+         this.smPitch = mc.player.getPitch();
+         this.smOriginYaw = this.smYaw;
+         this.smOriginPitch = this.smPitch;
+         this.smStartMs = now;
+         this.smDurMs = this.segmentMs(MathHelper.wrapDegrees(yaw - this.smOriginYaw), pitch - this.smOriginPitch);
+         this.smActive = true;
+      }
+
+      float dy = MathHelper.wrapDegrees(yaw - this.smOriginYaw);
+      float dp = pitch - this.smOriginPitch;
+      float p = MathHelper.clamp((float)(now - this.smStartMs) / this.smDurMs, 0.0F, 1.0F);
+      if (p >= 1.0F) {
+         // рывок закончен: следующий начинаем от достигнутого угла
+         this.smOriginYaw = this.smYaw;
+         this.smOriginPitch = this.smPitch;
+         this.smStartMs = now;
+         p = 0.0F;
+         dy = MathHelper.wrapDegrees(yaw - this.smOriginYaw);
+         dp = pitch - this.smOriginPitch;
+         this.smDurMs = this.segmentMs(dy, dp);
+      }
+
+      float e = 0.5F - 0.5F * (float)Math.cos(Math.PI * (double)p);
+      this.smYaw = this.smOriginYaw + dy * e;
+      this.smPitch = MathHelper.clamp(this.smOriginPitch + dp * e, -89.5F, 89.5F);
+      return new Rotation(this.smYaw, this.smPitch);
+   }
+
+   private float segmentMs(float dy, float dp) {
+      float dist = (float)Math.hypot((double)dy, (double)dp);
+      return Math.max(this.smMinTicks.getCurrent() * 50.0F, dist / Math.max(1.0F, this.smSpeed.getCurrent()) * 1000.0F);
+   }
+
    @Override
    public void onEnable() {
       super.onEnable();
@@ -129,6 +229,14 @@ public final class Scaffold extends Module {
       this.tick = 0;
       this.nextPlace = 0L;
       this.snapped = Float.NaN;
+      this.smActive = false;
+      this.hPoint = null;
+      this.hSpot = null;
+      this.hReactAt = 0L;
+      this.hSwapSlot = -1;
+      this.hSwapAt = 0L;
+      this.hOverYaw = 0.0F;
+      this.hOverPitch = 0.0F;
       ThreadLocalRandom rnd = ThreadLocalRandom.current();
 
       for (int i = 0; i < this.phases.length; ++i) {
@@ -177,6 +285,32 @@ public final class Scaffold extends Module {
 
       for (int slot = 0; slot < 9; ++slot) {
          if (usable(mc.player.getInventory().getStack(slot))) {
+            if (this.humanLike()) {
+               // человек не переключает слот мгновенно: сначала тянется к клавише, потом ставит
+               int now = mc.player.getInventory().selectedSlot;
+               if (slot == now) {
+                  return Hand.MAIN_HAND;
+               }
+
+               long time = System.currentTimeMillis();
+               if (this.hSwapSlot != slot) {
+                  this.hSwapSlot = slot;
+                  this.hSwapAt = time + (long)Math.max(0.0F, this.gauss(this.hSwapDelay.getCurrent(), 0.25F));
+               }
+
+               if (time < this.hSwapAt) {
+                  return null;
+               }
+
+               if (this.startSlot < 0) {
+                  this.startSlot = now;
+               }
+
+               mc.player.getInventory().selectedSlot = slot;
+               this.hSwapSlot = -1;
+               return Hand.MAIN_HAND;
+            }
+
             if (this.startSlot < 0) {
                this.startSlot = mc.player.getInventory().selectedSlot;
             }
@@ -269,6 +403,84 @@ public final class Scaffold extends Module {
       return (float)(Math.sin(t * 2.3 + this.phases[channel]) * 0.5 + Math.sin(t * 5.1 + this.phases[channel + 2]) * 0.3 + Math.sin(t * 11.7 + this.phases[channel + 4]) * 0.2);
    }
 
+   private boolean humanized() {
+      return this.mode.is("Humanized");
+   }
+
+   /** Humanized и Human: рука ведёт себя по-человечески. */
+   private boolean humanLike() {
+      return this.mode.is("Humanized") || this.mode.is("Human");
+   }
+
+   private static float gauss(float mean, float deviation) {
+      return (float)((double)mean + ThreadLocalRandom.current().nextGaussian() * (double)deviation * (double)mean);
+   }
+
+   /** Точка на грани: человек целится не в математический центр, а в край или «куда попало». */
+   private Vec3d humanPoint(BlockHitResult face) {
+      Vec3d center = face.getPos();
+      double spread = this.hAimPoint.is("Центр грани") ? 0.0 : 0.33;
+      if (spread == 0.0) {
+         return center;
+      }
+
+      Vec3d normal = Vec3d.of(face.getSide().getVector());
+      Vec3d up = Math.abs(normal.y) > 0.5 ? new Vec3d(1.0, 0.0, 0.0) : new Vec3d(0.0, 1.0, 0.0);
+      Vec3d side = normal.crossProduct(up).normalize();
+      up = side.crossProduct(normal).normalize();
+      ThreadLocalRandom rnd = ThreadLocalRandom.current();
+      double a = rnd.nextDouble(-spread, spread);
+      double b = rnd.nextDouble(-spread, spread);
+      return center.add(side.multiply(a)).add(up.multiply(b));
+   }
+
+   /**
+    * Человеческая рука: реакция на новую точку, разгон и торможение у цели, перелёт, дрожание.
+    * Пишет команду поворота в hCommandYaw/hCommandPitch и скорость в hSpeedNow.
+    */
+   private void humanAim(BlockHitResult face, Vec3d eye, long now, float reactionMs, float maxSpeed, float tremorDeg, float overshootPct) {
+      BlockPos spot = face.getBlockPos().offset(face.getSide());
+      if (!spot.equals(this.hSpot)) {
+         // новая точка: сначала человек её замечает, потом ведёт руку
+         this.hSpot = spot;
+         this.hPoint = this.humanPoint(face);
+         this.hReactAt = now + (reactionMs <= 0.0F ? 0L : (long)Math.max(0.0F, gauss(reactionMs, 0.3F)));
+         this.hOverSign = ThreadLocalRandom.current().nextBoolean() ? 1 : -1;
+         this.hOverYaw = 0.0F;
+         this.hOverPitch = 0.0F;
+      } else if (this.hPoint != null && ThreadLocalRandom.current().nextFloat() < 0.07F) {
+         // рука заново поправляет точку — не каждый тик
+         this.hPoint = this.humanPoint(face);
+      }
+
+      if (this.hPoint == null) {
+         this.hPoint = this.humanPoint(face);
+      }
+
+      Rotation want = Rotation.lookingAt(this.hPoint, eye);
+      float curYaw = mc.player.getYaw();
+      float curPitch = mc.player.getPitch();
+      float dy = MathHelper.wrapDegrees(want.getYaw() - curYaw);
+      float dp = want.getPitch() - curPitch;
+      float delta = (float)Math.hypot((double)dy, (double)dp);
+      // пока рука далеко, она проскакивает точку и возвращается уже с поправкой
+      float over = overshootPct / 100.0F;
+      if (delta > 9.0F) {
+         this.hOverYaw = Math.min(26.0F, delta * over) * (float)this.hOverSign;
+         this.hOverPitch = Math.min(8.0F, delta * over * 0.35F) * (float)(-this.hOverSign);
+      } else {
+         this.hOverYaw *= 0.55F;
+         this.hOverPitch *= 0.55F;
+      }
+
+      // скорость: разгон в начале, экспоненциальное торможение у цели, чуть нервная
+      float speed = MathHelper.clamp(delta * 0.55F, 3.0F, maxSpeed);
+      this.hSpeedNow = speed * (0.85F + ThreadLocalRandom.current().nextFloat() * 0.3F);
+      float tremor = tremorDeg * 0.35F;
+      this.hCommandYaw = curYaw + dy + this.hOverYaw + this.noise(2, 2.3F) * tremor;
+      this.hCommandPitch = MathHelper.clamp(curPitch + dp + this.hOverPitch + this.noise(3, 2.9F) * tremor * 0.6F, -89.5F, 89.5F);
+   }
+
    @EventTarget
    public void onMoveInput(EventMoveInput event) {
       if (mc.player == null) {
@@ -288,6 +500,21 @@ public final class Scaffold extends Module {
       if (this.cameraFollows() || Math.abs(forward) < 0.01F && Math.abs(strafe) < 0.01F) {
          event.setStrafe(strafe);
          return;
+      }
+
+      // Human: с края не сходим — если следующий шаг в пустоту, стоим и ждём, пока Scaffold поставит блок
+      if (this.mode.is("Human") && this.hasBlocks && mc.player.isOnGround() && !mc.options.jumpKey.isPressed()) {
+         double wantDeg = Math.toDegrees(RotationComponent.direction(this.viewYaw(), forward, Math.signum(strafe)));
+         double rad = Math.toRadians(wantDeg);
+         Vec3d at = mc.player.getPos();
+         int fy = MathHelper.floor(at.y + 1.0E-4) - 1;
+         if (!solid(BlockPos.ofFloored(at.x - Math.sin(rad) * 0.55, (double)fy, at.z + Math.cos(rad) * 0.55))) {
+            event.setForward(0.0F);
+            event.setStrafe(0.0F);
+            Vec3d v = mc.player.getVelocity();
+            mc.player.setVelocity(v.x * 0.2, v.y, v.z * 0.2);
+            return;
+         }
       }
 
       // голова повёрнута к мосту, а идти надо туда, куда смотрит камера: подбираем клавиши,
@@ -343,6 +570,10 @@ public final class Scaffold extends Module {
 
       ++this.tick;
       Profile p = this.profile();
+      // Grim кликает с ротацией предыдущего тика: она уже ушла в move-пакете,
+      // а ротация этого тика ещё нет — клики только по отправленной, иначе Grim мажет своей рейтрацей
+      this.srvYaw = mc.player.getYaw();
+      this.srvPitch = mc.player.getPitch();
       Hand hand = this.pickBlock();
       this.hasBlocks = hand != null;
       if (hand == null) {
@@ -411,8 +642,11 @@ public final class Scaffold extends Module {
       }
 
       // приседание на краю: под ногами через пару тиков пусто
-      if (p.eagle) {
-         boolean edge = mc.player.isOnGround() && replaceable(BlockPos.ofFloored(pos.x + vel.x * 3.0, (double)y, pos.z + vel.z * 3.0));
+      boolean eagle = this.humanized() ? this.hEagle.isEnabled() : this.mode.is("Human") || p.eagle;
+      if (eagle) {
+         // человек замечает край поздно: приседаем, когда до пустоты меньше шага
+         double lead = this.mode.is("Human") ? 0.9 : (this.humanized() ? 1.15 : 3.0);
+         boolean edge = mc.player.isOnGround() && replaceable(BlockPos.ofFloored(pos.x + vel.x * lead, (double)y, pos.z + vel.z * lead));
          if (edge != this.sneaking) {
             this.sneaking = edge;
             mc.options.sneakKey.setPressed(edge);
@@ -425,7 +659,23 @@ public final class Scaffold extends Module {
       float yaw;
       float pitch;
       float backYaw = aimed ? this.snap(moveYaw + 180.0F) : this.keptYaw;
-      if (p.aim == AIM_EXACT) {
+      if (this.humanLike()) {
+         if (face != null) {
+            boolean hu = this.mode.is("Human");
+            this.humanAim(face, eye, System.currentTimeMillis(),
+               hu ? this.huReaction.getCurrent() : this.hReaction.getCurrent(),
+               hu ? this.huSpeed.getCurrent() : this.hSpeed.getCurrent(),
+               hu ? this.huTremor.getCurrent() : this.hTremor.getCurrent(),
+               hu ? this.huOvershoot.getCurrent() : this.hOvershoot.getCurrent());
+            yaw = this.hCommandYaw;
+            pitch = this.hCommandPitch;
+         } else {
+            this.hPoint = null;
+            this.hSpot = null;
+            yaw = this.keptYaw;
+            pitch = this.keptPitch;
+         }
+      } else if (p.aim == AIM_EXACT) {
          if (face != null) {
             Rotation r = Rotation.lookingAt(face.getPos(), eye);
             yaw = r.getYaw();
@@ -487,11 +737,23 @@ public final class Scaffold extends Module {
 
       this.keptYaw = yaw;
       this.keptPitch = pitch;
-      // дрожь руки
-      yaw += this.noise(0, p.shakeSpeed) * p.shakeYaw;
-      pitch = MathHelper.clamp(pitch + this.noise(1, p.shakeSpeed * 1.3F) * p.shakePitch, -89.5F, 89.5F);
-      // скорость поворота немного гуляет — рука не двигается с идеально ровной скоростью
-      float speed = p.speed >= 180.0F ? 180.0F : p.speed * (0.8F + 0.4F * ThreadLocalRandom.current().nextFloat());
+      float speed;
+      if (this.humanLike()) {
+         // дрожание и скорость руки уже посчитаны в humanAim
+         speed = this.hSpeedNow;
+      } else {
+         // дрожь руки
+         yaw += this.noise(0, p.shakeSpeed) * p.shakeYaw;
+         pitch = MathHelper.clamp(pitch + this.noise(1, p.shakeSpeed * 1.3F) * p.shakePitch, -89.5F, 89.5F);
+         // скорость поворота немного гуляет — рука не двигается с идеально ровной скоростью
+         speed = p.speed >= 180.0F ? 180.0F : p.speed * (0.8F + 0.4F * ThreadLocalRandom.current().nextFloat());
+      }
+      if (this.mode.is("Smooth Telly")) {
+         Rotation smooth = this.smoothTo(yaw, pitch);
+         yaw = smooth.getYaw();
+         pitch = smooth.getPitch();
+         speed = 360.0F;
+      }
       // «Смотреть назад»: голова персонажа повёрнута к мосту, а камера свободна и показывает то, что впереди.
       // Без этой опции камера поворачивается вместе с головой — видно ровно то, куда она смотрит.
       boolean cameraFollows = this.cameraFollows();
@@ -512,15 +774,28 @@ public final class Scaffold extends Module {
          return;
       }
 
+      // человек сначала замечает точку, потом кликает: без реакции удар уходит в пустоту
+      if (this.humanLike() && now < this.hReactAt) {
+         this.rememberRotation();
+         return;
+      }
+
       int perTick = p.strict ? 1 : 3;
 
       for (int n = 0; n < perTick; ++n) {
          BlockHitResult click;
          if (p.strict) {
             // ставим только туда, куда прицел действительно смотрит: сейчас или тик назад
-            BlockHitResult hit = this.goodHit(this.raycast(mc.player.getYaw(), mc.player.getPitch()), wanted);
-            if (hit == null && this.haveLast) {
-               hit = this.goodHit(this.raycast(this.lastYaw, this.lastPitch), wanted);
+            BlockHitResult hit;
+            if (this.mode.is("Grim")) {
+               // Grim обрабатывает клик до move-пакета этого тика: рейтраца у него идёт от
+               // уже отправленной ротации, поэтому кликаем ровно тем, что видел сервер
+               hit = this.goodHit(this.raycast(this.srvYaw, this.srvPitch), wanted);
+            } else {
+               hit = this.goodHit(this.raycast(mc.player.getYaw(), mc.player.getPitch()), wanted);
+               if (hit == null && this.haveLast) {
+                  hit = this.goodHit(this.raycast(this.lastYaw, this.lastPitch), wanted);
+               }
             }
 
             if (hit == null) {
@@ -537,8 +812,22 @@ public final class Scaffold extends Module {
                mc.player.swingHand(hand);
             }
 
-            float cps = p.cpsMin + ThreadLocalRandom.current().nextFloat() * (p.cpsMax - p.cpsMin);
-            this.nextPlace = now + (long)(1000.0F / Math.max(1.0F, cps));
+            if (this.humanLike()) {
+               // неровные клики: иногда рука запаздывает, иногда «промахивается» и возвращается
+               ThreadLocalRandom rnd = ThreadLocalRandom.current();
+               float cps = p.cpsMin + rnd.nextFloat() * (p.cpsMax - p.cpsMin);
+               float misclick = this.mode.is("Human") ? this.huMisclick.getCurrent() : this.hMisclick.getCurrent();
+               long delay = (long)(1000.0F / Math.max(1.0F, cps));
+               delay += (long)(rnd.nextFloat() * 40.0F) - 20L;
+               if (rnd.nextFloat() * 100.0F < misclick) {
+                  delay += 110L + (long)(rnd.nextFloat() * 230.0F);
+               }
+
+               this.nextPlace = now + Math.max(35L, delay);
+            } else {
+               float cps = p.cpsMin + ThreadLocalRandom.current().nextFloat() * (p.cpsMax - p.cpsMin);
+               this.nextPlace = now + (long)(1000.0F / Math.max(1.0F, cps));
+            }
          }
 
          if (p.strict) {

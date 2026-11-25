@@ -9,6 +9,10 @@ noperspective in vec2 texcoord;
 layout(location = 0) out vec4 Color;
 
 void main() {
+    #ifndef SMAA
+        Color = textureLod(colortex0, texcoord, 0);
+        return;
+    #endif
     ivec2 Coords = ivec2(gl_FragCoord.xy);
     float L = texelFetch(colortex2, Coords, 0).b;
     float R = texelFetch(colortex2, Coords + ivec2(1, 0), 0).a;

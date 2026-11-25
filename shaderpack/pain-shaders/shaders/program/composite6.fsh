@@ -8,5 +8,9 @@ noperspective in vec2 PrevTilePos;
 layout(location = 0) out vec4 Color;
 
 void main() {
-	Color.rgb = blur3x3(colortex1, PrevTilePos).rgb;
+	    #ifdef BLOOM
+    Color.rgb = blur3x3(colortex1, PrevTilePos).rgb;
+    #else
+    Color.rgb = vec3(0.0);
+    #endif
 }

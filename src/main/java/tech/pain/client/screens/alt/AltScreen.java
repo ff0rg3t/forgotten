@@ -107,7 +107,7 @@ public class AltScreen extends Screen implements IMinecraft {
       float h = 34.0F + listH + 78.0F;
       float x = (sw - w) / 2.0F;
       float y = (sh - h) / 2.0F + (1.0F - appear) * 10.0F;
-      HudStyle.glass(m, x, y, w, h, BorderRadius.all(12.0F), appear, true);
+      HudStyle.glass(m, x, y, w, h, BorderRadius.all(4.0F), appear, true);
       ctx.drawText(Fonts.BOLD.getFont(11.0F), "Аккаунты", x + 12.0F, y + 10.0F, new ColorRGBA(255, 255, 255, (int)(255.0F * appear)));
       String now = "сейчас: " + current;
       float nowW = Fonts.REGULAR.getWidth(now, 7.0F);
