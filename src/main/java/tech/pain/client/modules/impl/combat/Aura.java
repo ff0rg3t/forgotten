@@ -649,7 +649,11 @@ public final class Aura extends Module {
    /** Длина рывка: плавная с множителем или быстрый доводящий, если наведение опаздывает. */
    private float hynLegMs(float dist) {
       if (this.hyFlick) {
-         return Math.max(this.hynFlickTicks.getCurrent() * 50.0F, dist / 1440.0F * 1000.0F);
+         // The correction flick must respect the same user-controlled speed;
+         // a hard-coded 1440°/s made the setting ineffective exactly when a
+         // large-angle correction was needed.
+         return Math.max(this.hynFlickTicks.getCurrent() * 50.0F,
+               dist / Math.max(1.0F, this.hynSpeed.getCurrent()) * 1000.0F);
       }
 
       float smooth = this.hynDuration.getCurrent();

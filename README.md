@@ -4,8 +4,8 @@
 
 ## Что внутри
 
-- **Меню** — стили Cool, Liquid Glass и Classic, 3D-меню на экране в мире (`Menu3D`).
-- **HUD** — стили Cool, Liquid Glass, Modern, Classic; ватермарка Dynamic Island.
+- **Меню** — стили New Tabs, Cool, Aurora Tabs, Liquid Glass, Maximized, Dark Alpha и отдельный Qwen Test; 3D-меню на экране в мире (`Menu3D`).
+- **HUD** — стили Cool, Aurora, Liquid Glass, Modern, Classic и Dark Alpha; ватермарка Dynamic Island.
 - **MusicLyrics** — текст играющей песни: синхронный текст из [LRCLIB](https://lrclib.net) или распознавание со звука (faster-whisper / Vosk), перевод, 3D-текст в небе, стиль Island.
 - **Pet** — питомцы Claw'd и Mauser: бегают за игроком, спят, едят, летают на джетпаке; чисто визуальные.
 - **Claw'd** — превращает игрока в Claw'd (только на своём экране).
@@ -26,6 +26,14 @@
 ```
 
 Готовый мод: `build/libs/Forgotten.v<версия>.jar`. Положи его в папку `mods` вместе с Fabric API.
+
+Для локальной сборки с проверкой jar и автоматическим деплоем в тестовый инстанс:
+
+```bash
+FORCE=1 tools/build.sh
+```
+
+Добавь `--no-deploy`, если нужно только собрать файл без замены jar в инстансе.
 
 ## Необязательные зависимости (Linux)
 

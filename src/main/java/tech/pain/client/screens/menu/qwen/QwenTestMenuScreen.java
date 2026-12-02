@@ -2,6 +2,7 @@ package tech.pain.client.screens.menu.qwen;
 
 import com.mojang.blaze3d.systems.ProjectionType;
 import com.mojang.blaze3d.systems.RenderSystem;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -128,6 +129,13 @@ public class QwenTestMenuScreen extends MenuScreen {
       w.scaledWidth = (double)w.framebufferWidth / scale > (double)i ? i + 1 : i;
       int j = (int)((double)w.framebufferHeight / scale);
       w.scaledHeight = (double)w.framebufferHeight / scale > (double)j ? j + 1 : j;
+   }
+
+   /** Keep callbacks in the same coordinate space as the custom renderer. */
+   private void updateMouse() {
+      Vector2f mouse = GuiUtil.getMouse(SCALE);
+      this.mouseX = mouse.getX();
+      this.mouseY = mouse.getY();
    }
 
    @Override
@@ -508,7 +516,9 @@ public class QwenTestMenuScreen extends MenuScreen {
       } else if (s instanceof KeySetting) {
          return 23.0F;
       } else if (s instanceof ColorSetting color) {
-         return color == this.openColor ? 41.0F : 23.0F;
+         // The hue strip is drawn below the swatch, so reserve only the actual
+         // strip height instead of leaving a large invisible gap after it.
+         return color == this.openColor ? 27.0F : 23.0F;
       } else if (s instanceof ButtonSetting) {
          return 24.0F;
       }
@@ -786,15 +796,7 @@ public class QwenTestMenuScreen extends MenuScreen {
    }
 
    private static String format(NumberSetting num) {
-      String inc = String.valueOf(num.getIncrement());
-      int scale = inc.contains(".") && !inc.endsWith(".0") ? inc.split("\\.")[1].length() : 0;
-      String rounded = String.format(Locale.US, "%." + Math.min(scale, 3) + "f", num.getCurrent());
-      if (Math.abs(Float.parseFloat(rounded) - num.getCurrent()) > 1.0E-5F) {
-         String exact = String.format(Locale.US, "%.4f", num.getCurrent());
-         return exact.replaceAll("0+$", "").replaceAll("\\.$", "");
-      }
-
-      return rounded;
+      return BigDecimal.valueOf(num.getCurrent()).stripTrailingZeros().toPlainString();
    }
 
    private static String safeKey(int code) {
@@ -860,6 +862,7 @@ public class QwenTestMenuScreen extends MenuScreen {
 
    @Override
    public boolean mouseClicked(double mx, double my, int button) {
+      this.updateMouse();
       if (this.bindingModule != null || this.bindingKey != null) {
          if (this.bindingModule != null) {
             if (button == 0 || button == 1) {
@@ -911,6 +914,9 @@ public class QwenTestMenuScreen extends MenuScreen {
 
    @Override
    public boolean mouseReleased(double mx, double my, int button) {
+      this.updateMouse();
+      this.applySlider();
+      this.applyHue();
       this.slider = null;
       this.hueDrag = null;
       this.dragging = false;
@@ -919,10 +925,11 @@ public class QwenTestMenuScreen extends MenuScreen {
 
    @Override
    public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
+      this.updateMouse();
       if (inRect(this.inspRect, this.mouseX, this.mouseY)) {
-         this.settingsScroll -= (float)vertical * 24.0F;
-      } else {
-         this.listScroll.put(this.category, this.listScroll.getOrDefault(this.category, 0.0F) - (float)vertical * 24.0F);
+         this.settingsScroll += (float)vertical * 24.0F;
+      } else if (inRect(this.listRect, this.mouseX, this.mouseY)) {
+         this.listScroll.put(this.category, this.listScroll.getOrDefault(this.category, 0.0F) + (float)vertical * 24.0F);
       }
 
       return true;

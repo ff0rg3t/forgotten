@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 MIN_FREE_MB=${MIN_FREE_MB:-5000}                      # меньше — не собираем: сборка плюс игра вешают систему
 MODS="$HOME/.minecraftx/instances/Pain/mods"
 version=$(sed -n 's/^mod_version=//p' gradle.properties)
-jar="build/libs/Pain.v$version.jar"
+jar="build/libs/Forgotten.v$version.jar"
 
 free_mb=$(free -m | awk 'NR==2{print $7}')
 if [ "$free_mb" -lt "$MIN_FREE_MB" ] && [ "${FORCE:-0}" != 1 ]; then
@@ -45,5 +45,5 @@ fi
 echo "Собрано: $jar ($(( $(stat -c %s "$jar") / 1048576 )) МБ, $(( $(date +%s) - started )) с)"
 if [ "${1:-}" != "--no-deploy" ]; then
    # атомарная подмена: запущенная игра дочитывает старый файл и не ловит битую джарку
-   cp "$jar" "$MODS/.Pain.v$version.jar.tmp" && mv -f "$MODS/.Pain.v$version.jar.tmp" "$MODS/Pain.v$version.jar" && echo "Положил в $MODS — перезапусти игру."
+   cp "$jar" "$MODS/.Forgotten.v$version.jar.tmp" && mv -f "$MODS/.Forgotten.v$version.jar.tmp" "$MODS/Forgotten.v$version.jar" && echo "Положил в $MODS — перезапусти игру."
 fi
