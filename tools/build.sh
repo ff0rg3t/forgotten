@@ -19,9 +19,13 @@ fi
 
 started=$(date +%s)
 log=$(mktemp)
+gradle_args=(build --offline -q --no-daemon)
+if [ "${1:-}" = "--no-deploy" ]; then
+   gradle_args+=(-PskipDeploy=true)
+fi
 # своп запрещён: если сборка не влезет в лимит, убьётся она сама, а не вся система
 systemd-run --user --scope -q -p MemoryMax=2500M -p MemorySwapMax=0 -p CPUQuota=400% \
-   nice -n 15 ./gradlew build --offline -q --no-daemon >"$log" 2>&1
+   nice -n 15 ./gradlew "${gradle_args[@]}" >"$log" 2>&1
 code=$?
 
 if [ $code -ne 0 ] || grep -q "error:\|FAILED" "$log"; then

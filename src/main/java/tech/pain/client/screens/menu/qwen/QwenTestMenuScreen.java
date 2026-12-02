@@ -796,7 +796,7 @@ public class QwenTestMenuScreen extends MenuScreen {
    }
 
    private static String format(NumberSetting num) {
-      return BigDecimal.valueOf(num.getCurrent()).stripTrailingZeros().toPlainString();
+      return new BigDecimal(Float.toString(num.getCurrent())).stripTrailingZeros().toPlainString();
    }
 
    private static String safeKey(int code) {
@@ -927,9 +927,9 @@ public class QwenTestMenuScreen extends MenuScreen {
    public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
       this.updateMouse();
       if (inRect(this.inspRect, this.mouseX, this.mouseY)) {
-         this.settingsScroll += (float)vertical * 24.0F;
+         this.settingsScroll -= (float)vertical * 24.0F;
       } else if (inRect(this.listRect, this.mouseX, this.mouseY)) {
-         this.listScroll.put(this.category, this.listScroll.getOrDefault(this.category, 0.0F) + (float)vertical * 24.0F);
+         this.listScroll.put(this.category, this.listScroll.getOrDefault(this.category, 0.0F) - (float)vertical * 24.0F);
       }
 
       return true;

@@ -139,4 +139,8 @@ tasks.register('deployToInstance', Copy) {
     }
     onlyIf { instanceModsDir.isDirectory() }
 }
-tasks.named('build') { finalizedBy('deployToInstance') }
+// Keep the default local build convenient, but allow tooling/CI to opt out of
+// touching a user's game instance with -PskipDeploy=true.
+if (!providers.gradleProperty('skipDeploy').getOrElse('false').toBoolean()) {
+    tasks.named('build') { finalizedBy('deployToInstance') }
+}
