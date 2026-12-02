@@ -746,7 +746,8 @@ public class QwenTestMenuScreen extends MenuScreen {
       float value = num.getMin() + (num.getMax() - num.getMin()) * pct;
       float inc = num.getIncrement();
       if (inc > 0.0F) {
-         value = (float)Math.round(value / inc) * inc;
+         value = pct >= 1.0F ? num.getMax()
+               : num.getMin() + (float)Math.round((value - num.getMin()) / inc) * inc;
       }
 
       num.setCurrent(MathHelper.clamp(value, num.getMin(), num.getMax()));
@@ -952,7 +953,9 @@ public class QwenTestMenuScreen extends MenuScreen {
       }
 
       if (this.editingNumber != null) {
-         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+         if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0 && keyCode == GLFW.GLFW_KEY_A) {
+            this.numberBuffer = "";
+         } else if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
             this.editingNumber = null;
          } else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
             this.commitNumber();
@@ -966,7 +969,9 @@ public class QwenTestMenuScreen extends MenuScreen {
 
       if (this.editingString != null) {
          String value = this.editingString.get();
-         if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+         if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0 && keyCode == GLFW.GLFW_KEY_A) {
+            this.editingString.set("");
+         } else if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
             this.editingString = null;
          } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !value.isEmpty()) {
             this.editingString.set(value.substring(0, value.length() - 1));
@@ -976,7 +981,9 @@ public class QwenTestMenuScreen extends MenuScreen {
       }
 
       if (this.searchFocus) {
-         if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER) {
+         if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0 && keyCode == GLFW.GLFW_KEY_A) {
+            this.query = "";
+         } else if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER) {
             this.searchFocus = false;
          } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !this.query.isEmpty()) {
             this.query = this.query.substring(0, this.query.length() - 1);

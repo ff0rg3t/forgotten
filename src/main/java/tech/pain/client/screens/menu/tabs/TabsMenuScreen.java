@@ -1051,7 +1051,8 @@ public class TabsMenuScreen extends MenuScreen {
       float value = num.getMin() + (num.getMax() - num.getMin()) * pct;
       float inc = num.getIncrement();
       if (inc > 0.0F) {
-         value = (float)Math.round(value / inc) * inc;
+         value = pct >= 1.0F ? num.getMax()
+               : num.getMin() + (float)Math.round((value - num.getMin()) / inc) * inc;
       }
 
       num.setCurrent(MathHelper.clamp(value, num.getMin(), num.getMax()));

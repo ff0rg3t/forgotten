@@ -1301,7 +1301,7 @@ public class RockMenuScreen extends MenuScreen {
          float inc = this.drag.getIncrement();
          float value = min + pct * (max - min);
          if (inc > 0.0F) {
-            value = (float)Math.round(value / inc) * inc;
+            value = pct >= 1.0F ? max : min + (float)Math.round((value - min) / inc) * inc;
          }
 
          this.drag.setCurrent(MathHelper.clamp(value, min, max));
