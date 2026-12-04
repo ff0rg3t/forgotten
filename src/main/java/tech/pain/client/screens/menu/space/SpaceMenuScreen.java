@@ -68,6 +68,8 @@ public class SpaceMenuScreen extends MenuScreen {
    private static float winX = Float.NaN;
    private static float winY = Float.NaN;
    private static Category category = Category.COMBAT;
+   // подсказку «покрути планету» показываем, пока игрок ни разу её не крутил
+   private static boolean spunOnce;
 
    private final SpaceScene scene = new SpaceScene();
    private final Map<Object, Float> anim = new HashMap<>();
@@ -192,6 +194,10 @@ public class SpaceMenuScreen extends MenuScreen {
       float radius = MathHelper.clamp(Math.min((sw - free) * 0.36F, sh * 0.3F), 40.0F, 190.0F);
       this.scene.layout(free + Math.max(radius + 16.0F, (sw - free) / 2.0F), sh * 0.46F, radius);
       this.scene.focus(this.scene.planetFor(category), false);
+      if (this.scene.grabbing()) {
+         this.scene.drag(this.mouseX, this.mouseY);
+      }
+
       this.scene.render(m, sw, sh, 1.0F);
       this.drawCaption(ctx, sw, sh);
       this.drawWindow(ctx, m, winX, winY + (1.0F - ease) * 8.0F, w, h, ease);
@@ -210,6 +216,11 @@ public class SpaceMenuScreen extends MenuScreen {
       float right = sw - 24.0F;
       ctx.drawText(title, planet.name, right - title.width(planet.name), sh - 44.0F + (1.0F - a) * 4.0F, col(TEXT_1, 255.0F * a));
       ctx.drawText(meta, planet.facts, right - meta.width(planet.facts), sh - 28.0F + (1.0F - a) * 4.0F, col(TEXT_2, 230.0F * a));
+      if (!spunOnce) {
+         Font hint = Fonts.REGULAR.getFont(5.5F);
+         String text = "Тяни планету мышью, чтобы покрутить. Колесо - приблизить";
+         ctx.drawText(hint, text, right - hint.width(text), sh - 17.0F + (1.0F - a) * 4.0F, col(TEXT_3, 255.0F * a));
+      }
    }
 
    private void drawWindow(CustomDrawContext ctx, MatrixStack m, float x, float y, float w, float h, float a) {
@@ -230,7 +241,10 @@ public class SpaceMenuScreen extends MenuScreen {
    }
 
    private void drawSidebar(CustomDrawContext ctx, MatrixStack m, float x, float y, float h, float a) {
-      ctx.drawText(Fonts.MEDIUM.getFont(8.5F), "forgotten", x + PAD, y + 14.0F, col(TEXT_1, 255.0F * a));
+      Font brand = Fonts.MEDIUM.getFont(8.5F);
+      ctx.drawText(brand, "forgotten", x + PAD, y + 14.0F, col(TEXT_1, 255.0F * a));
+      // точка бренда в цвет акцента
+      ctx.drawText(brand, ".", x + PAD + brand.width("forgotten"), y + 14.0F, col(ACCENT, 255.0F * a));
       // за названием можно таскать окно
       this.hits.add(new Hit(x, y, SIDEBAR_W, HEAD_H, this::startDrag, null, null));
       Font name = Fonts.MEDIUM.getFont(7.0F);
@@ -707,12 +721,18 @@ public class SpaceMenuScreen extends MenuScreen {
          }
       }
 
+      // мимо окна: можно взять планету и покрутить её как глобус
+      if (button == 0 && this.scene.grab(this.mouseX, this.mouseY)) {
+         spunOnce = true;
+      }
+
       return true;
    }
 
    @Override
    public boolean mouseReleased(double mx, double my, int button) {
       this.dragging = false;
+      this.scene.release();
       this.slider = null;
       this.hueDrag = null;
       return true;
@@ -726,6 +746,11 @@ public class SpaceMenuScreen extends MenuScreen {
             this.scroll.put(hit.scrollKey, this.scroll.getOrDefault(hit.scrollKey, 0.0F) + (float)vertical * 28.0F);
             return true;
          }
+      }
+
+      // колесо над планетой (не над окном) — приближение
+      if (!this.overWindow() && this.scene.over(this.mouseX, this.mouseY)) {
+         this.scene.zoom((float)vertical);
       }
 
       return true;
@@ -809,12 +834,23 @@ public class SpaceMenuScreen extends MenuScreen {
       this.dragging = false;
       this.slider = null;
       this.hueDrag = null;
+      this.scene.release();
       Menu.INSTANCE.setEnabled(false);
       mc.setScreen(null);
    }
 
    @Override
    public boolean shouldPause() {
+      return false;
+   }
+
+   private boolean overWindow() {
+      for (Hit hit : this.hits) {
+         if (hit.contains(this.mouseX, this.mouseY)) {
+            return true;
+         }
+      }
+
       return false;
    }
 

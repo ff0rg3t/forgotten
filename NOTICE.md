@@ -26,7 +26,7 @@
 - **Звук грозы** `assets/pain/sounds/` — запись с freesound.org (mshahen, «rain_thunder_birds_cars»). **TODO: вписать лицензию со страницы записи.**
 - **Звук «Nonagon shoot»** `assets/pain/sounds/nonagon_shoot.ogg` — прислан автором проекта, источник и лицензия не установлены. **TODO: найти автора или заменить.**
 - **Картинка «Котозаяц»** `assets/pain/icons/kotozayac.png` и **обои** `assets/pain/textures/wallpaper/` — взяты из сети, автор не установлен. **TODO: найти автора или заменить.**
-- **Текстуры планет** `assets/pain/textures/space/` (меню Space) — Solar System Scope, https://www.solarsystemscope.com/textures/, CC BY 4.0, на основе данных NASA. Уменьшены и переведены в PNG; облака Земли — яркость переведена в прозрачность.
+- **Текстуры планет** `assets/pain/textures/space/` (меню Space) — Solar System Scope, https://www.solarsystemscope.com/textures/, CC BY 4.0, на основе данных NASA. Уменьшены до 4096x2048 (Меркурий, Земля, Марс, Юпитер) и 2048x1024 (Венера, Сатурн, облака Земли), переведены в PNG; облака Земли — яркость переведена в прозрачность.
 - **Шрифты и иконки** в `assets/pain/fonts/` — под лицензиями их авторов. **TODO: перечислить.**
 
 ## Сервисы, к которым обращается клиент

@@ -1,12 +1,12 @@
 package tech.pain.client.screens.menu.space;
 
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.Arrays;
 import java.util.EnumMap;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
-import java.util.Set;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.ShaderProgramKeys;
 import net.minecraft.client.render.BufferBuilder;
@@ -18,6 +18,12 @@ import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import org.joml.Matrix4f;
+import org.lwjgl.opengl.EXTTextureFilterAnisotropic;
+import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL30;
 import tech.pain.Pain;
 import tech.pain.client.modules.api.Category;
 
@@ -28,11 +34,15 @@ import tech.pain.client.modules.api.Category;
  * планеты — сферы с текстурами реальных планет (Solar System Scope, CC BY 4.0, по данным NASA),
  * освещение от Солнца слева, затемнение к краю диска, облака Земли отдельным слоем, кольца Сатурна.
  * Каждая категория меню — своя планета; при переключении камера перелетает к ней.
+ * Планету можно крутить мышью как глобус (с инерцией) и приближать колесом.
  */
 public final class SpaceScene {
    private static final float NEAR = 0.05F;
    private static final float TRAVEL_MS = 1300.0F;
    private static final float AMBIENT = 0.035F;
+   // насколько игрок может наклонить планету к себе/от себя (~77 градусов)
+   private static final float MAX_TILT = 1.35F;
+   private static final float MAX_SPIN_SPEED = 12.0F;
    // направление на Солнце: слева, чуть сверху и спереди
    private static final float[] SUN = normalize(-0.86F, 0.26F, -0.44F);
    private static final Identifier RING = Pain.id("textures/space/saturn_ring.png");
@@ -77,6 +87,11 @@ public final class SpaceScene {
       final float y;
       final float z;
       final int dotColor;
+      // поворот, который задал игрок мышью, и инерция после броска
+      float userSpin;
+      float userTilt;
+      float spinVel;
+      float tiltVel;
 
       Planet(String name, String facts, String texture, String clouds, boolean rings, float radius, float tiltZDeg, float tiltXDeg, float spinDegPerSec, int index, int dotColor) {
          this.name = name;
@@ -109,7 +124,8 @@ public final class SpaceScene {
    public final Planet saturn = new Planet("Сатурн", "6-я планета, радиус 58 232 км, сутки 10 ч 34 мин", "saturn", null, true, 1.6F, 14.0F, -24.0F, 6.5F, 5, 0xFFD9C38F);
    private final Planet[] planets = new Planet[]{this.mercury, this.venus, this.earth, this.mars, this.jupiter, this.saturn};
    private final Map<Category, Planet> byCategory = new EnumMap<>(Category.class);
-   private final Set<Identifier> filtered = new HashSet<>();
+   // текстура -> GL id, для которого уже построены мипмапы (после перезагрузки ресурсов id меняется)
+   private final Map<Identifier, Integer> prepared = new HashMap<>();
    private final long born = System.currentTimeMillis();
 
    // камера
@@ -129,6 +145,15 @@ public final class SpaceScene {
    private float anchorX = Float.NaN;
    private float anchorY;
    private float radiusPx = 120.0F;
+
+   // приближение колесом и перетаскивание планеты мышью
+   private float zoom = 1.0F;
+   private float zoomTarget = 1.0F;
+   private Planet grabbed;
+   private float grabX;
+   private float grabY;
+   private long lastFrame;
+   private float frameSec;
 
    // проекция текущего кадра
    private float cx;
@@ -197,11 +222,106 @@ public final class SpaceScene {
       return clamp01((t - 0.7F) / 0.3F);
    }
 
+   // ───────────────────────────── мышь ─────────────────────────────
+
+   /** Курсор над текущей планетой (у Сатурна — вместе с кольцами)? */
+   public boolean over(float mx, float my) {
+      if (this.target == null || Float.isNaN(this.anchorX)) {
+         return false;
+      }
+
+      float dx = mx - this.anchorX;
+      float dy = my - this.anchorY;
+      float r = this.radiusPx * this.zoom * 1.04F;
+      return dx * dx + dy * dy <= r * r;
+   }
+
+   /** Взять планету мышью. false — курсор не на планете или камера ещё летит. */
+   public boolean grab(float mx, float my) {
+      if (this.travelStart != 0L || !this.over(mx, my)) {
+         return false;
+      }
+
+      this.grabbed = this.target;
+      this.grabbed.spinVel = 0.0F;
+      this.grabbed.tiltVel = 0.0F;
+      this.grabX = mx;
+      this.grabY = my;
+      return true;
+   }
+
+   /** Вызывается каждый кадр, пока кнопка зажата: точка под курсором едет вместе с мышью, как на глобусе. */
+   public void drag(float mx, float my) {
+      Planet p = this.grabbed;
+      if (p == null) {
+         return;
+      }
+
+      // смещение на радиус шара = поворот на 1 радиан
+      float body = Math.max(8.0F, this.radiusPx * this.zoom * p.radius / p.frame());
+      float ds = (mx - this.grabX) / body;
+      float dt = -(my - this.grabY) / body;
+      this.grabX = mx;
+      this.grabY = my;
+      p.userSpin += ds;
+      p.userTilt = clamp(p.userTilt + dt, -MAX_TILT, MAX_TILT);
+      if (this.frameSec > 0.0F) {
+         p.spinVel += (ds / this.frameSec - p.spinVel) * 0.35F;
+         p.tiltVel += (dt / this.frameSec - p.tiltVel) * 0.35F;
+      }
+   }
+
+   /** Отпустили — планета докручивается по инерции. */
+   public void release() {
+      if (this.grabbed != null) {
+         this.grabbed.spinVel = clamp(this.grabbed.spinVel, -MAX_SPIN_SPEED, MAX_SPIN_SPEED);
+         this.grabbed.tiltVel = clamp(this.grabbed.tiltVel, -MAX_SPIN_SPEED, MAX_SPIN_SPEED);
+         this.grabbed = null;
+      }
+   }
+
+   public boolean grabbing() {
+      return this.grabbed != null;
+   }
+
+   /** Колесо мыши: шаг ~12%, от 0.7x до 1.7x. */
+   public void zoom(float steps) {
+      this.zoomTarget = clamp(this.zoomTarget * (float)Math.pow(1.12, steps), 0.7F, 1.7F);
+   }
+
+   /** Инерция после броска, плавно затухает. */
+   private void coast() {
+      float decay = (float)Math.exp(-this.frameSec * 2.2F);
+
+      for (Planet p : this.planets) {
+         if (p == this.grabbed) {
+            continue;
+         }
+
+         p.userSpin += p.spinVel * this.frameSec;
+         p.userTilt += p.tiltVel * this.frameSec;
+         if (p.userTilt > MAX_TILT || p.userTilt < -MAX_TILT) {
+            p.userTilt = clamp(p.userTilt, -MAX_TILT, MAX_TILT);
+            p.tiltVel = 0.0F;
+         }
+
+         p.spinVel *= decay;
+         p.tiltVel *= decay;
+         if (Math.abs(p.spinVel) < 0.002F) {
+            p.spinVel = 0.0F;
+         }
+
+         if (Math.abs(p.tiltVel) < 0.002F) {
+            p.tiltVel = 0.0F;
+         }
+      }
+   }
+
    private float[] viewpoint(Planet p) {
       // камера смотрит вдоль +Z прямо на планету. Центр проекции сдвинут в anchor (сдвиг объектива),
       // поэтому планета стоит справа от окна, но остаётся на оптической оси и не вытягивается в эллипс.
       // Дистанция подобрана так, чтобы видимый радиус диска был ровно radiusPx.
-      float k = this.focal / Math.max(20.0F, this.radiusPx);
+      float k = this.focal / Math.max(20.0F, this.radiusPx * this.zoom);
       float d = p.frame() * (float)Math.sqrt(1.0F + k * k);
       return new float[]{p.x, p.y, p.z - d};
    }
@@ -264,6 +384,11 @@ public final class SpaceScene {
       this.cy = Float.isNaN(this.anchorX) ? sh / 2.0F : this.anchorY;
       // узкий угол обзора (~40 градусов по вертикали): меньше перспективных искажений у краёв
       this.focal = sh * 1.35F;
+      long now = System.nanoTime();
+      this.frameSec = this.lastFrame == 0L ? 0.0F : Math.min(0.1F, (float)(now - this.lastFrame) / 1.0E9F);
+      this.lastFrame = now;
+      this.zoom += (this.zoomTarget - this.zoom) * (1.0F - (float)Math.exp(-this.frameSec * 12.0F));
+      this.coast();
       this.updateCamera();
       Matrix4f matrix = m.peek().getPositionMatrix();
       RenderSystem.enableBlend();
@@ -385,16 +510,16 @@ public final class SpaceScene {
          return;
       }
 
-      int lat = pr > 60.0F ? 48 : pr > 18.0F ? 28 : 14;
+      int lat = pr > 120.0F ? 64 : pr > 60.0F ? 48 : pr > 18.0F ? 28 : 14;
       int lon = lat * 2;
       float time = this.seconds();
       if (p.rings) {
          this.drawRings(matrix, p, alpha, false);
       }
 
-      this.drawSphere(matrix, p, p.texture, p.radius, time * p.spin, alpha, lat, lon, false, 0.0F, 0.0F, 0.0F);
+      this.drawSphere(matrix, p, p.texture, p.radius, time * p.spin + p.userSpin, alpha, lat, lon, false, 0.0F, 0.0F, 0.0F);
       if (p.clouds != null) {
-         this.drawSphere(matrix, p, p.clouds, p.radius * 1.012F, time * (p.spin + 0.012F), alpha * 0.92F, lat, lon, false, 0.0F, 0.0F, 0.0F);
+         this.drawSphere(matrix, p, p.clouds, p.radius * 1.012F, time * (p.spin + 0.012F) + p.userSpin, alpha * 0.92F, lat, lon, false, 0.0F, 0.0F, 0.0F);
       }
 
       if (p.rings) {
@@ -411,7 +536,7 @@ public final class SpaceScene {
       RenderSystem.disableDepthTest();
 
       try {
-         this.drawSphere(matrix, p, p.texture, radius, this.seconds() * p.spin, alpha, 12, 24, true, x, y, radius);
+         this.drawSphere(matrix, p, p.texture, radius, this.seconds() * p.spin + p.userSpin, alpha, 12, 24, true, x, y, radius);
       } finally {
          RenderSystem.enableDepthTest();
          RenderSystem.enableCull();
@@ -435,10 +560,24 @@ public final class SpaceScene {
    }
 
    private void prepare(Identifier texture) {
-      if (this.filtered.add(texture)) {
-         // сглаживание текстуры, иначе на диске видна «лесенка»
-         AbstractTexture t = MinecraftClient.getInstance().getTextureManager().getTexture(texture);
-         t.setFilter(true, false);
+      AbstractTexture t = MinecraftClient.getInstance().getTextureManager().getTexture(texture);
+      int id = t.getGlId();
+      Integer done = this.prepared.get(texture);
+      if (done == null || done != id) {
+         this.prepared.put(texture, id);
+         // Мипмапы + трилинейный и анизотропный фильтр: 4K-текстура чёткая вблизи
+         // и не рябит в маленьких иконках и у края диска.
+         RenderSystem.activeTexture(GL13.GL_TEXTURE0);
+         RenderSystem.bindTexture(id);
+         GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 12);
+         GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LOD, 12.0F);
+         GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
+         GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
+         GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+         if (GL.getCapabilities().GL_EXT_texture_filter_anisotropic) {
+            float max = GL11.glGetFloat(EXTTextureFilterAnisotropic.GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+            GL11.glTexParameterf(GL11.GL_TEXTURE_2D, EXTTextureFilterAnisotropic.GL_TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8.0F, max));
+         }
       }
 
       RenderSystem.setShaderTexture(0, texture);
@@ -447,10 +586,7 @@ public final class SpaceScene {
    private void drawSphere(Matrix4f matrix, Planet p, Identifier texture, float radius, float spinAngle, float alpha, int lat, int lon, boolean icon, float iconX, float iconY, float iconR) {
       int cols = lon + 1;
       this.ensure((lat + 1) * cols);
-      float ctx = (float)Math.cos(p.tiltX);
-      float stx = (float)Math.sin(p.tiltX);
-      float ctz = (float)Math.cos(p.tiltZ);
-      float stz = (float)Math.sin(p.tiltZ);
+      float[] m = basis(p);
 
       for (int i = 0; i <= lat; ++i) {
          double theta = Math.PI / 2.0 - Math.PI * (double)i / (double)lat;
@@ -462,11 +598,10 @@ public final class SpaceScene {
             float x0 = ct * (float)Math.cos(phi);
             float y0 = st;
             float z0 = ct * (float)Math.sin(phi);
-            // наклон оси: к камере (X), затем вбок (Z)
-            float y1 = y0 * ctx - z0 * stx;
-            float z1 = y0 * stx + z0 * ctx;
-            float x2 = x0 * ctz - y1 * stz;
-            float y2 = x0 * stz + y1 * ctz;
+            // наклон оси планеты и поворот, который задал игрок мышью
+            float x2 = m[0] * x0 + m[3] * y0 + m[6] * z0;
+            float y2 = m[1] * x0 + m[4] * y0 + m[7] * z0;
+            float z1 = m[2] * x0 + m[5] * y0 + m[8] * z0;
             int k = i * cols + j;
             this.nx[k] = x2;
             this.ny[k] = y2;
@@ -564,14 +699,11 @@ public final class SpaceScene {
       int bands = 5;
       float inner = p.radius * 1.24F;
       float outer = p.radius * 2.27F;
-      float ctx = (float)Math.cos(p.tiltX);
-      float stx = (float)Math.sin(p.tiltX);
-      float ctz = (float)Math.cos(p.tiltZ);
-      float stz = (float)Math.sin(p.tiltZ);
+      float[] m = basis(p);
       // нормаль плоскости колец = ось планеты
-      float axx = -ctx * stz;
-      float axy = ctx * ctz;
-      float axz = stx;
+      float axx = m[3];
+      float axy = m[4];
+      float axz = m[5];
       // лёд колец хорошо отражает, поэтому они светлые даже при скользящем свете
       float lit = 0.78F + 0.22F * Math.abs(axx * SUN[0] + axy * SUN[1] + axz * SUN[2]);
       int a = (int)(235.0F * alpha);
@@ -591,7 +723,7 @@ public final class SpaceScene {
          float a0 = (float)(Math.PI * 2.0 * (double)s / (double)segments);
          float a1 = (float)(Math.PI * 2.0 * (double)(s + 1) / (double)segments);
          float mid = (a0 + a1) * 0.5F;
-         float[] center = this.ringPoint(p, (inner + outer) * 0.5F, mid, ctx, stx, ctz, stz);
+         float[] center = this.ringPoint(p, (inner + outer) * 0.5F, mid, m);
          float ex = center[0] - this.camX;
          float ey = center[1] - this.camY;
          float ez = center[2] - this.camZ;
@@ -605,10 +737,10 @@ public final class SpaceScene {
             float u1 = (float)(band + 1) / (float)bands;
             float r0 = inner + (outer - inner) * u0;
             float r1 = inner + (outer - inner) * u1;
-            float[] w0 = this.ringPoint(p, r0, a0, ctx, stx, ctz, stz);
-            float[] w1 = this.ringPoint(p, r1, a0, ctx, stx, ctz, stz);
-            float[] w2 = this.ringPoint(p, r1, a1, ctx, stx, ctz, stz);
-            float[] w3 = this.ringPoint(p, r0, a1, ctx, stx, ctz, stz);
+            float[] w0 = this.ringPoint(p, r0, a0, m);
+            float[] w1 = this.ringPoint(p, r1, a0, m);
+            float[] w2 = this.ringPoint(p, r1, a1, m);
+            float[] w3 = this.ringPoint(p, r0, a1, m);
             if (!this.project(w0[0], w0[1], w0[2], p0) || !this.project(w1[0], w1[1], w1[2], p1) || !this.project(w2[0], w2[1], w2[2], p2) || !this.project(w3[0], w3[1], w3[2], p3)) {
                continue;
             }
@@ -647,14 +779,39 @@ public final class SpaceScene {
       return 0.12F + 0.88F * s * s * (3.0F - 2.0F * s);
    }
 
-   private float[] ringPoint(Planet p, float r, float angle, float ctx, float stx, float ctz, float stz) {
+   private float[] ringPoint(Planet p, float r, float angle, float[] m) {
       float x0 = r * (float)Math.cos(angle);
       float z0 = r * (float)Math.sin(angle);
-      float y1 = -z0 * stx;
-      float z1 = z0 * ctx;
-      float x2 = x0 * ctz - y1 * stz;
-      float y2 = x0 * stz + y1 * ctz;
-      return new float[]{p.x + x2, p.y + y2, p.z + z1};
+      return new float[]{p.x + m[0] * x0 + m[6] * z0, p.y + m[1] * x0 + m[7] * z0, p.z + m[2] * x0 + m[8] * z0};
+   }
+
+   /**
+    * Ориентация планеты: наклон оси (tiltX к камере, tiltZ вбок), затем наклон, заданный мышью,
+    * вокруг горизонтали экрана. Столбцы матрицы — куда переходят оси X, Y, Z.
+    */
+   private static float[] basis(Planet p) {
+      float ctx = (float)Math.cos(p.tiltX);
+      float stx = (float)Math.sin(p.tiltX);
+      float ctz = (float)Math.cos(p.tiltZ);
+      float stz = (float)Math.sin(p.tiltZ);
+      float cu = (float)Math.cos(p.userTilt);
+      float su = (float)Math.sin(p.userTilt);
+      float[] m = new float[9];
+
+      for (int c = 0; c < 3; ++c) {
+         float x = c == 0 ? 1.0F : 0.0F;
+         float y = c == 1 ? 1.0F : 0.0F;
+         float z = c == 2 ? 1.0F : 0.0F;
+         float y1 = y * ctx - z * stx;
+         float z1 = y * stx + z * ctx;
+         float x2 = x * ctz - y1 * stz;
+         float y2 = x * stz + y1 * ctz;
+         m[c * 3] = x2;
+         m[c * 3 + 1] = y2 * cu - z1 * su;
+         m[c * 3 + 2] = y2 * su + z1 * cu;
+      }
+
+      return m;
    }
 
    private static void draw(BufferBuilder b) {
@@ -662,6 +819,10 @@ public final class SpaceScene {
       if (built != null) {
          BufferRenderer.drawWithGlobalProgram(built);
       }
+   }
+
+   private static float clamp(float v, float min, float max) {
+      return v < min ? min : Math.min(v, max);
    }
 
    private static float clamp01(float v) {
