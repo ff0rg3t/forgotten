@@ -39,9 +39,10 @@ public enum Pain implements ClientModInitializer {
    private ThemeManager themeManager;
    private MenuScreen menuScreen;
    private MenuScreen rockMenuScreen;
-   private tech.pain.client.screens.menu.tabs.TabsMenuScreen tabsMenuScreen;
-   private tech.pain.client.screens.menu.tabs.NewTabsMenuScreen newTabsMenuScreen;
-   private tech.pain.client.screens.menu.qwen.QwenTestMenuScreen qwenTestMenuScreen;
+    private tech.pain.client.screens.menu.tabs.TabsMenuScreen tabsMenuScreen;
+    private tech.pain.client.screens.menu.tabs.NewTabsMenuScreen newTabsMenuScreen;
+    private tech.pain.client.screens.menu.qwen.QwenTestMenuScreen qwenTestMenuScreen;
+    private tech.pain.client.screens.menu.opus.TestedOpusMenuScreen spaceMenuScreen;
    private ScriptManager scriptManager;
    private ServerHandler serverHandler;
    private FriendManager friendManager;
@@ -159,15 +160,23 @@ public enum Pain implements ClientModInitializer {
    @Generated
    public MenuScreen getMenuScreen() {
       tech.pain.client.modules.api.setting.impl.ModeSetting style = tech.pain.client.modules.impl.render.Menu.INSTANCE.style;
-      if (style.is("Qwen Test")) {
+       if (style.is("Qwen Test")) {
          if (this.qwenTestMenuScreen == null) {
             this.qwenTestMenuScreen = new tech.pain.client.screens.menu.qwen.QwenTestMenuScreen();
          }
 
-         return this.qwenTestMenuScreen;
-      }
+          return this.qwenTestMenuScreen;
+       }
 
-      if (style.is("New Tabs")) {
+       if (style.is("Space")) {
+          if (this.spaceMenuScreen == null) {
+             this.spaceMenuScreen = new tech.pain.client.screens.menu.opus.TestedOpusMenuScreen();
+          }
+
+          return this.spaceMenuScreen;
+       }
+
+       if (style.is("New Tabs")) {
          if (this.newTabsMenuScreen == null) {
             this.newTabsMenuScreen = new tech.pain.client.screens.menu.tabs.NewTabsMenuScreen();
          }

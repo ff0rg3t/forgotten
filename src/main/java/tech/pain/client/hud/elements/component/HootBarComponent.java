@@ -28,7 +28,6 @@ import tech.pain.utility.mixin.accessors.InGameHudAccessor;
 import tech.pain.utility.render.display.base.BorderRadius;
 import tech.pain.utility.render.display.base.CustomDrawContext;
 import tech.pain.utility.render.display.base.color.ColorRGBA;
-import tech.pain.utility.render.display.base.color.ColorUtil;
 import tech.pain.utility.render.display.shader.DrawUtil;
 
 public class HootBarComponent extends DraggableHudElement {
@@ -67,15 +66,13 @@ public class HootBarComponent extends DraggableHudElement {
          font = Fonts.MEDIUM.getFont(7.0F);
          k = mc.player.experienceLevel;
          ctx.drawText(font, String.valueOf(k), posX + this.width / 2.0F - font.width(String.valueOf(k)) / 2.0F, posY - 15.0F + font.height() / 2.0F, ColorRGBA.GREEN);
-         DrawUtil.drawBlurHud(ctx.getMatrices(), this.x, this.y, this.width, this.height, 21.0F, BorderRadius.all(4.0F), ColorRGBA.WHITE);
-         ctx.drawRoundedRect(posX, posY, this.width, 24.0F, BorderRadius.all(4.0F), theme.getForegroundColor());
+         HudStyle.panel(ctx.getMatrices(), posX, posY, this.width, 24.0F, 0.0F,
+               BorderRadius.all(4.0F), new ColorRGBA(255, 255, 255, 255));
          offHand = mc.player.getOffHandStack();
          if (!offHand.isEmpty()) {
             xSlot = posX - this.height - 12.0F;
-            DrawUtil.drawBlurHud(ctx.getMatrices(), xSlot, posY, this.height, this.height, 21.0F, BorderRadius.all(4.0F), ColorRGBA.WHITE);
-            ctx.drawRoundedRect(xSlot, posY, this.height, this.height, BorderRadius.all(4.0F), theme.getForegroundColor());
-            ctx.drawRoundedBorder(xSlot, posY, this.height, this.height, 0.1F, BorderRadius.all(4.0F), theme.getForegroundStroke());
-            DrawUtil.drawRoundedCorner(ctx.getMatrices(), posX - this.height - 12.0F, posY, this.height, this.height, 0.1F, 15.0F, HudStyle.accent(), BorderRadius.all(4.0F));
+            HudStyle.panel(ctx.getMatrices(), xSlot, posY, this.height, this.height, 0.0F,
+                  BorderRadius.all(4.0F), new ColorRGBA(255, 255, 255, 255));
             ctx.pushMatrix();
             ctx.getMatrices().translate((double)xSlot + 5.6D, (double)posY + 5.6D, 1.0D);
             ctx.getMatrices().scale(0.8F, 0.8F, 0.8F);
@@ -99,8 +96,8 @@ public class HootBarComponent extends DraggableHudElement {
             slot.render(ctx, xSlot, posY, theme);
          }
 
-         ctx.drawRoundedBorder(this.x, this.y, this.width, 24.0F, 0.1F, BorderRadius.all(4.0F), theme.getForegroundStroke());
-         DrawUtil.drawRoundedCorner(ctx.getMatrices(), this.x, this.y, this.width, 24.0F, 0.1F, 15.0F, HudStyle.accent(), BorderRadius.all(4.0F));
+          ctx.drawRoundedBorder(this.x, this.y, this.width, 24.0F, -0.5F, BorderRadius.all(4.0F),
+                new ColorRGBA(112, 122, 138, 72.0F));
       } else {
          if (mc.interactionManager.hasStatusBars()) {
             ctx.pushMatrix();
@@ -118,15 +115,12 @@ public class HootBarComponent extends DraggableHudElement {
             font = Fonts.MEDIUM.getFont(7.0F);
             k = mc.player.experienceLevel;
             ctx.drawText(font, String.valueOf(k), posX + this.width / 2.0F - font.width(String.valueOf(k)) / 2.0F, posY - 15.0F + font.height() / 2.0F, ColorRGBA.GREEN);
-            DrawUtil.drawBlurHud(ctx.getMatrices(), this.x, this.y, this.width, this.height, 21.0F, BorderRadius.all(4.0F), ColorRGBA.WHITE);
             HudStyle.panel(ctx.getMatrices(), posX, posY, this.width, 24.0F, 11.0F, BorderRadius.all(4.0F), new ColorRGBA(80, 80, 80, 255));
             offHand = mc.player.getOffHandStack();
             if (!offHand.isEmpty()) {
                xSlot = posX - this.height - 12.0F;
-               DrawUtil.drawBlurHud(ctx.getMatrices(), xSlot, posY, this.height, this.height, 21.0F, BorderRadius.all(4.0F), ColorRGBA.WHITE);
-               ctx.drawRoundedRect(xSlot, posY, this.height, this.height, BorderRadius.all(4.0F), theme.getForegroundColor());
-               ctx.drawRoundedBorder(xSlot, posY, this.height, this.height, 0.1F, BorderRadius.all(4.0F), theme.getForegroundStroke());
-               DrawUtil.drawRoundedCorner(ctx.getMatrices(), posX - this.height - 12.0F, posY, this.height, this.height, 0.1F, 15.0F, HudStyle.accent(), BorderRadius.all(4.0F));
+               HudStyle.panel(ctx.getMatrices(), xSlot, posY, this.height, this.height, 11.0F,
+                     BorderRadius.all(4.0F), new ColorRGBA(80, 80, 80, 255));
                ctx.pushMatrix();
                ctx.getMatrices().translate((double)xSlot + 5.6D, (double)posY + 5.6D, 1.0D);
                ctx.getMatrices().scale(0.8F, 0.8F, 0.8F);
@@ -235,10 +229,15 @@ public class HootBarComponent extends DraggableHudElement {
          this.animationEnable.setDuration(80L);
          Font font = Fonts.MEDIUM.getFont(6.0F);
          this.animationEnable.update(this.index == IMinecraft.mc.player.getInventory().selectedSlot ? 1.0F : 0.0F);
-         ColorRGBA bgColor = ColorUtil.interpolate(ColorRGBA.TRANSPARENT, theme.getColor(), this.animationEnable.getValue());
-         ColorRGBA textColor = theme.getGray().mix(theme.getWhite(), this.animationEnable.getValue());
+         float selected = this.animationEnable.getValue();
+         ColorRGBA bgColor = new ColorRGBA(255, 255, 255, 5.0F).mix(new ColorRGBA(42, 47, 55, 235.0F), selected);
+         ColorRGBA textColor = new ColorRGBA(150, 155, 165).mix(new ColorRGBA(238, 240, 244), selected);
          ItemStack stack = (ItemStack)IMinecraft.mc.player.getInventory().main.get(this.index);
          ctx.drawRoundedRect(x, y, 24.0F, 24.0F, this.borderRadius, bgColor);
+         if (selected > 0.05F && !HudStyle.isDarkAlpha()) {
+            DrawUtil.drawRoundedRect(ctx.getMatrices(), x + 5.0F, y + 22.0F, 14.0F, 1.0F,
+                  BorderRadius.all(0.5F), HudStyle.accent().withAlpha(200.0F * selected));
+         }
          ctx.pushMatrix();
          ctx.getMatrices().translate((double)x + 5.6D, (double)y + 5.6D, 1.0D);
          ctx.getMatrices().scale(0.8F, 0.8F, 0.8F);

@@ -1,19 +1,16 @@
 package tech.pain.client.hud.elements.component;
 
 import net.minecraft.item.ItemStack;
-import tech.pain.Pain;
 import tech.pain.base.animations.base.Animation;
 import tech.pain.base.animations.base.Easing;
 import tech.pain.base.font.Font;
 import tech.pain.base.font.Fonts;
-import tech.pain.base.theme.Theme;
 import tech.pain.client.hud.HudStyle;
 import tech.pain.client.hud.elements.draggable.DraggableHudElement;
 import tech.pain.utility.mixin.accessors.DrawContextAccessor;
 import tech.pain.utility.render.display.base.BorderRadius;
 import tech.pain.utility.render.display.base.CustomDrawContext;
 import tech.pain.utility.render.display.base.color.ColorRGBA;
-import tech.pain.utility.render.display.shader.DrawUtil;
 
 public class InventoryComponent extends DraggableHudElement {
    private final Animation toggleAnimation;
@@ -61,21 +58,19 @@ public class InventoryComponent extends DraggableHudElement {
 
    private void renderInventory(CustomDrawContext ctx, float animationValue) {
       if (mc.player == null) {
-         Theme theme = Pain.getInstance().getThemeManager().getCurrentTheme();
-         ColorRGBA bgColor = theme.getForegroundColor();
          ctx.getMatrices().push();
          ctx.getMatrices().translate(this.x + this.lastWidth / 2.0F, this.y + this.lastHeight / 2.0F, 0.0F);
          ctx.getMatrices().scale(animationValue, animationValue, 1.0F);
          ctx.getMatrices().translate(-(this.x + this.lastWidth / 2.0F), -(this.y + this.lastHeight / 2.0F), 0.0F);
-         ctx.drawRoundedRect(this.x, this.y, this.lastWidth, this.lastHeight, BorderRadius.all(4.0F), bgColor);
+         HudStyle.panel(ctx.getMatrices(), this.x, this.y, this.lastWidth, this.lastHeight, 0.0F,
+               BorderRadius.all(4.0F), new ColorRGBA(255, 255, 255, 255.0F * animationValue));
          ctx.getMatrices().pop();
       } else {
          Font countFont = Fonts.MEDIUM.getFont(6.0F);
          float slotSize = 20.0F;
          float borderRadius = 4.0F;
-         Theme theme = Pain.getInstance().getThemeManager().getCurrentTheme();
-         ColorRGBA graySlotColor = theme.getForegroundColor();
-         ColorRGBA themeSlotColor = theme.getForegroundLight();
+         ColorRGBA graySlotColor = new ColorRGBA(20, 22, 27, 255.0F * animationValue);
+         ColorRGBA themeSlotColor = new ColorRGBA(25, 28, 34, 255.0F * animationValue);
          int columns = 9;
          int rows = 3;
          float gridWidth = (float)columns * slotSize;
@@ -88,7 +83,8 @@ public class InventoryComponent extends DraggableHudElement {
          ctx.getMatrices().translate(this.x + this.width / 2.0F, this.y + this.height / 2.0F, 0.0F);
          ctx.getMatrices().scale(animationValue, animationValue, 1.0F);
          ctx.getMatrices().translate(-(this.x + this.width / 2.0F), -(this.y + this.height / 2.0F), 0.0F);
-         DrawUtil.drawBlurHud(ctx.getMatrices(), this.x, this.y, this.width, this.height, 21.0F, BorderRadius.all(4.0F), ColorRGBA.WHITE);
+         HudStyle.panel(ctx.getMatrices(), this.x, this.y, this.width, this.height, 0.0F,
+               BorderRadius.all(4.0F), new ColorRGBA(255, 255, 255, 255.0F * animationValue));
 
          for(int row = 0; row < rows; ++row) {
             for(int col = 0; col < columns; ++col) {
@@ -112,8 +108,8 @@ public class InventoryComponent extends DraggableHudElement {
             }
          }
 
-         ctx.drawRoundedBorder(this.x, this.y, gridWidth, gridHeight, 0.1F, BorderRadius.all(4.0F), theme.getForegroundStroke());
-         DrawUtil.drawRoundedCorner(ctx.getMatrices(), this.x, this.y, gridWidth, gridHeight, 0.1F, 20.0F, HudStyle.accent(), BorderRadius.all(4.0F));
+         ctx.drawRoundedBorder(this.x, this.y, gridWidth, gridHeight, -0.5F, BorderRadius.all(4.0F),
+               new ColorRGBA(112, 122, 138, 82.0F * animationValue));
          ctx.getMatrices().pop();
       }
    }

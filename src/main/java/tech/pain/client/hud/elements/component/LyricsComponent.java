@@ -14,7 +14,6 @@ import tech.pain.client.hud.elements.draggable.DraggableHudElement;
 import tech.pain.client.modules.impl.misc.MusicLyrics;
 import tech.pain.utility.render.display.base.BorderRadius;
 import tech.pain.utility.render.display.base.CustomDrawContext;
-import tech.pain.utility.render.display.base.Gradient;
 import tech.pain.utility.render.display.base.color.ColorRGBA;
 import tech.pain.utility.render.display.shader.DrawUtil;
 
@@ -151,7 +150,7 @@ public class LyricsComponent extends DraggableHudElement {
 
       for (int i = 0; i < 3; ++i) {
          float bar = active ? 2.0F + 4.0F * (0.5F + 0.5F * (float)Math.sin((double)now / 140.0 + (double)i * 1.9)) : 2.0F;
-         DrawUtil.drawRoundedRect(m, x + 7.0F + (float)i * 2.8F, ty + 6.5F - bar, 1.8F, bar, BorderRadius.all(0.9F), theme.getColor().mix(theme.getSecondColor(), (float)i / 2.0F).withAlpha(255.0F * a));
+          DrawUtil.drawRoundedRect(m, x + 7.0F + (float)i * 2.8F, ty + 6.5F - bar, 1.8F, bar, BorderRadius.all(0.9F), theme.getColor().withAlpha(255.0F * a));
       }
 
       float bw = Fonts.MEDIUM.getWidth(badge, 5.0F) + 6.0F;
@@ -173,7 +172,7 @@ public class LyricsComponent extends DraggableHudElement {
 
       boolean customColors = module != null && module.textColorMode.is("Свой");
       ColorRGBA c1 = (customColors ? module.textColor.getColor() : new ColorRGBA(255, 255, 255)).withAlpha(255.0F * a * ease);
-      ColorRGBA c2 = (customColors ? module.sideColor.getColor() : theme.getColor().mix(new ColorRGBA(255, 255, 255), 0.55F)).withAlpha(255.0F * a * ease);
+       ColorRGBA c2 = (customColors ? module.sideColor.getColor() : new ColorRGBA(165, 170, 180)).withAlpha(255.0F * a * ease);
       MsdfRenderer.renderText(Fonts.MEDIUM, mainLine, lineSize, c1.getRGB(), m.peek().getPositionMatrix(), x + 7.0F, lineY + 5.0F * (1.0F - ease), 0.0F, true, 0.9F, 1.0F, w - 14.0F);
       ty += 11.0F;
       if (subLine != null) {
@@ -192,9 +191,8 @@ public class LyricsComponent extends DraggableHudElement {
       float py = y + h - 5.0F;
       DrawUtil.drawRoundedRect(m, px, py, pw, 1.5F, BorderRadius.all(0.75F), new ColorRGBA(255, 255, 255, 25.0F * a));
       if (progress > 0.0F) {
-         ColorRGBA g1 = theme.getColor().withAlpha(255.0F * a);
-         ColorRGBA g2 = theme.getSecondColor().withAlpha(255.0F * a);
-         DrawUtil.drawRoundedRect(m, px, py, Math.max(1.5F, pw * progress), 1.5F, BorderRadius.all(0.75F), Gradient.of(g2, g2, g1, g1));
+          ColorRGBA progressColor = theme.getColor().withAlpha(255.0F * a);
+          DrawUtil.drawRoundedRect(m, px, py, Math.max(1.5F, pw * progress), 1.5F, BorderRadius.all(0.75F), progressColor);
       }
 
       this.width = w;

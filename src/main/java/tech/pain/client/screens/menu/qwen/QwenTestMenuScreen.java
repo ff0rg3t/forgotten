@@ -162,15 +162,8 @@ public class QwenTestMenuScreen extends MenuScreen {
       ColorRGBA accent2 = theme.getSecondColor().mix(new ColorRGBA(70, 220, 255), 0.55F);
       ColorRGBA white = new ColorRGBA(240, 243, 250);
 
-      // фон: притемнение + едва заметная техносетка, без fullscreen-blur (он ломается под Iris)
-      DrawUtil.drawRect(m, 0.0F, 0.0F, sw, sh, new ColorRGBA(2, 3, 6, 96.0F * a));
-      float grid = 44.0F;
-      for (float gx = (sw % grid) / 2.0F; gx < sw; gx += grid) {
-         DrawUtil.drawRect(m, gx, 0.0F, 0.5F, sh, new ColorRGBA(255, 255, 255, 4.0F * a));
-      }
-      for (float gy = (sh % grid) / 2.0F; gy < sh; gy += grid) {
-         DrawUtil.drawRect(m, 0.0F, gy, sw, 0.5F, new ColorRGBA(255, 255, 255, 4.0F * a));
-      }
+       // Спокойный фон: содержимое должно быть главным, а не декоративная сетка.
+       DrawUtil.drawRect(m, 0.0F, 0.0F, sw, sh, new ColorRGBA(2, 3, 6, 96.0F * a));
 
       float winW = Math.min(620.0F, Math.max(360.0F, sw - 20.0F));
       float winH = Math.min(404.0F, Math.max(220.0F, sh - 20.0F));
@@ -202,21 +195,11 @@ public class QwenTestMenuScreen extends MenuScreen {
       float listH = contentH;
       float inspH = contentH;
 
-      // окно
-      DrawUtil.drawShadow(m, wx, wy, winW, winH, 26.0F, BorderRadius.all(10.0F), new ColorRGBA(0, 0, 0, 150.0F * a));
-      DrawUtil.drawRoundedRect(m, wx, wy, winW, winH, BorderRadius.all(10.0F),
-            Gradient.of(new ColorRGBA(15, 16, 23, 247.0F * a), new ColorRGBA(8, 9, 14, 250.0F * a),
-                  new ColorRGBA(6, 7, 11, 252.0F * a), new ColorRGBA(12, 13, 19, 248.0F * a)));
-      DrawUtil.drawRoundedBorder(m, wx, wy, winW, winH, -0.6F, BorderRadius.all(10.0F), accent.withAlpha(48.0F * a));
-
-      // верхняя кромка: градиент + бегущая искра
-      DrawUtil.drawRoundedRect(m, wx + 9.0F, wy + 0.4F, winW - 18.0F, 1.4F, BorderRadius.all(0.7F),
-            Gradient.of(accent.withAlpha(100.0F * a), accent2.withAlpha(70.0F * a), accent2.withAlpha(25.0F * a), accent.withAlpha(45.0F * a)));
-      float sparkW = Math.min(70.0F, winW * 0.18F);
-      float sparkX = wx + 9.0F + (winW - 18.0F - sparkW) * ((float)(System.currentTimeMillis() % 4200L) / 4200.0F);
-      DrawUtil.drawShadow(m, sparkX, wy - 1.0F, sparkW, 2.5F, 8.0F, BorderRadius.all(1.2F), accent2.withAlpha(110.0F * a));
-      DrawUtil.drawRoundedRect(m, sparkX, wy + 0.2F, sparkW, 1.6F, BorderRadius.all(0.8F),
-            Gradient.of(accent2.withAlpha(0.0F), accent2.withAlpha(220.0F * a), accent2.withAlpha(0.0F), accent2.withAlpha(0.0F)));
+       // Окно: один графитовый материал и тихий кант.
+       DrawUtil.drawRoundedRect(m, wx, wy, winW, winH, BorderRadius.all(8.0F),
+             new ColorRGBA(14, 16, 20, 246.0F * a));
+       DrawUtil.drawRoundedBorder(m, wx, wy, winW, winH, -0.6F, BorderRadius.all(8.0F),
+             new ColorRGBA(112, 122, 138, 90.0F * a));
 
       // перетаскивание окна за шапку (добавляется до кнопок, чтобы те были выше)
       this.hits.add(new Hit(wx, wy, winW, header, () -> {
@@ -236,9 +219,7 @@ public class QwenTestMenuScreen extends MenuScreen {
       float logo = 22.0F;
       float lx = wx + 12.0F;
       float ly = wy + (header - logo) / 2.0F;
-      DrawUtil.drawShadow(m, lx, ly, logo, logo, 10.0F, BorderRadius.all(6.0F), accent.withAlpha(70.0F * a));
-      DrawUtil.drawRoundedRect(m, lx, ly, logo, logo, BorderRadius.all(6.0F),
-            Gradient.of(accent.withAlpha(235.0F * a), accent2.withAlpha(220.0F * a), accent2.withAlpha(150.0F * a), accent.withAlpha(210.0F * a)));
+       DrawUtil.drawRoundedRect(m, lx, ly, logo, logo, BorderRadius.all(5.0F), accent.withAlpha(215.0F * a));
       ctx.drawText(Fonts.BOLD.getFont(11.0F), "Q", lx + 8.0F, ly + 6.0F, new ColorRGBA(255, 255, 255, 255.0F * a));
 
       ctx.drawText(Fonts.BOLD.getFont(10.0F), "QWEN TEST", wx + 42.0F, wy + 10.0F, new ColorRGBA(245, 246, 252, 255.0F * a));
@@ -299,13 +280,12 @@ public class QwenTestMenuScreen extends MenuScreen {
          boolean hover = GuiUtil.isHovered(x, iy, w, itemH, this.mouseX, this.mouseY);
          DrawUtil.drawRoundedRect(m, x, iy, w, itemH, BorderRadius.all(5.0F),
                new ColorRGBA(255, 255, 255, ((active ? 16.0F : hover ? 9.0F : 4.0F)) * a));
-         if (on > 0.01F) {
-            DrawUtil.drawRoundedRect(m, x, iy, w, itemH, BorderRadius.all(5.0F),
-                  Gradient.of(accent.withAlpha(40.0F * on * a), accent2.withAlpha(18.0F * on * a),
-                        accent2.withAlpha(10.0F * on * a), accent.withAlpha(30.0F * on * a)));
-            DrawUtil.drawShadow(m, x + 0.5F, iy + 7.0F, 2.2F, itemH - 14.0F, 6.0F, BorderRadius.all(1.1F), accent.withAlpha(140.0F * on * a));
-            DrawUtil.drawRoundedRect(m, x + 0.5F, iy + 7.0F, 2.0F, itemH - 14.0F, BorderRadius.all(1.0F), accent.withAlpha(240.0F * on * a));
-         }
+          if (on > 0.01F) {
+             DrawUtil.drawRoundedRect(m, x, iy, w, itemH, BorderRadius.all(5.0F),
+                   new ColorRGBA(34, 39, 47, 240.0F * on * a));
+             DrawUtil.drawRoundedRect(m, x + 0.5F, iy + 7.0F, 2.0F, itemH - 14.0F,
+                   BorderRadius.all(1.0F), accent.withAlpha(220.0F * on * a));
+          }
 
          ctx.drawText(Fonts.ICONS.getFont(6.6F), cat.getIcon(), x + 8.0F, iy + 9.0F,
                (active ? white : new ColorRGBA(150, 154, 170)).withAlpha((active ? 255.0F : 190.0F) * a));
@@ -365,19 +345,17 @@ public class QwenTestMenuScreen extends MenuScreen {
                DrawUtil.drawRoundedRect(m, x + 3.0F, ry, w - 6.0F, rowH, BorderRadius.all(4.0F),
                      new ColorRGBA(255, 255, 255, (sel ? 15.0F : 9.0F) * a));
             }
-            if (sel) {
-               DrawUtil.drawRoundedRect(m, x + 3.0F, ry, w - 6.0F, rowH, BorderRadius.all(4.0F),
-                     Gradient.of(accent.withAlpha(26.0F * a), accent2.withAlpha(10.0F * a), accent2.withAlpha(8.0F * a), accent.withAlpha(18.0F * a)));
-               DrawUtil.drawRoundedRect(m, x + 3.0F, ry + 6.0F, 1.6F, rowH - 12.0F, BorderRadius.all(0.8F), accent.withAlpha(220.0F * a));
-            }
+             if (sel) {
+                DrawUtil.drawRoundedRect(m, x + 3.0F, ry, w - 6.0F, rowH, BorderRadius.all(4.0F),
+                      new ColorRGBA(35, 40, 48, 240.0F * a));
+                DrawUtil.drawRoundedRect(m, x + 3.0F, ry + 6.0F, 1.6F, rowH - 12.0F,
+                      BorderRadius.all(0.8F), accent.withAlpha(220.0F * a));
+             }
 
             float dotX = x + 12.0F;
             float dotY = ry + rowH / 2.0F - 2.5F;
-            if (on > 0.02F) {
-               DrawUtil.drawShadow(m, dotX - 1.0F, dotY - 1.0F, 7.0F, 7.0F, 6.0F, BorderRadius.all(3.5F), accent.withAlpha(120.0F * on * a));
-            }
-            DrawUtil.drawRoundedRect(m, dotX, dotY, 5.0F, 5.0F, BorderRadius.all(2.5F),
-                  accent.mix(new ColorRGBA(255, 255, 255), 0.3F).withAlpha((40.0F + 215.0F * on) * a));
+             DrawUtil.drawRoundedRect(m, dotX, dotY, 5.0F, 5.0F, BorderRadius.all(2.5F),
+                   new ColorRGBA(65, 72, 82, 255.0F * a).mix(accent.withAlpha(235.0F * a), on));
 
             Font nameFont = Fonts.MEDIUM.getFont(7.4F);
             ctx.drawText(nameFont, fit(nameFont, module.getName(), w - 74.0F), x + 21.0F, ry + 6.0F,
@@ -394,11 +372,9 @@ public class QwenTestMenuScreen extends MenuScreen {
             float tx = x + w - 20.0F;
             float ty = ry + rowH / 2.0F - 4.0F;
             DrawUtil.drawRoundedRect(m, tx, ty, 12.0F, 8.0F, BorderRadius.all(4.0F), new ColorRGBA(255, 255, 255, 16.0F * a));
-            if (on > 0.01F) {
-               DrawUtil.drawRoundedRect(m, tx, ty, 12.0F, 8.0F, BorderRadius.all(4.0F),
-                     Gradient.of(accent.withAlpha(230.0F * on * a), accent2.withAlpha(230.0F * on * a),
-                           accent2.withAlpha(210.0F * on * a), accent.withAlpha(225.0F * on * a)));
-            }
+             if (on > 0.01F) {
+                DrawUtil.drawRoundedRect(m, tx, ty, 12.0F, 8.0F, BorderRadius.all(4.0F), accent.withAlpha(220.0F * on * a));
+             }
             DrawUtil.drawRoundedRect(m, tx + 1.5F + 4.0F * on, ty + 1.5F, 5.0F, 5.0F, BorderRadius.all(2.5F),
                   new ColorRGBA(245, 247, 252, 250.0F * a));
 
@@ -430,8 +406,8 @@ public class QwenTestMenuScreen extends MenuScreen {
    private void drawInspector(CustomDrawContext ctx, MatrixStack m, Theme theme, ColorRGBA accent, ColorRGBA accent2,
                               ColorRGBA white, float x, float y, float w, float h, float a) {
       this.inspRect = new float[]{x, y, w, h};
-      DrawUtil.drawRoundedRect(m, x, y, w, h, BorderRadius.all(6.0F), new ColorRGBA(255, 255, 255, 5.0F * a));
-      DrawUtil.drawRoundedBorder(m, x, y, w, h, -0.4F, BorderRadius.all(6.0F), new ColorRGBA(255, 255, 255, 13.0F * a));
+       DrawUtil.drawRoundedRect(m, x, y, w, h, BorderRadius.all(6.0F), new ColorRGBA(9, 11, 14, 220.0F * a));
+       DrawUtil.drawRoundedBorder(m, x, y, w, h, -0.4F, BorderRadius.all(6.0F), new ColorRGBA(112, 122, 138, 58.0F * a));
 
       if (this.selected == null) {
          List<Module> first = this.modules(this.category);
@@ -539,11 +515,9 @@ public class QwenTestMenuScreen extends MenuScreen {
          float tx = x + w - 18.0F;
          float ty = y + 4.0F;
          DrawUtil.drawRoundedRect(m, tx, ty, 16.0F, 8.0F, BorderRadius.all(4.0F), new ColorRGBA(255, 255, 255, 18.0F * a));
-         if (on > 0.01F) {
-            DrawUtil.drawRoundedRect(m, tx, ty, 16.0F, 8.0F, BorderRadius.all(4.0F),
-                  Gradient.of(accent.withAlpha(235.0F * on * a), accent2.withAlpha(235.0F * on * a),
-                        accent2.withAlpha(210.0F * on * a), accent.withAlpha(225.0F * on * a)));
-         }
+          if (on > 0.01F) {
+             DrawUtil.drawRoundedRect(m, tx, ty, 16.0F, 8.0F, BorderRadius.all(4.0F), accent.withAlpha(220.0F * on * a));
+          }
          DrawUtil.drawRoundedRect(m, tx + 1.5F + 8.0F * on, ty + 1.5F, 5.0F, 5.0F, BorderRadius.all(2.5F),
                new ColorRGBA(245, 247, 252, 250.0F * a));
          this.hits.add(new Hit(x, y, w, 14.0F, bool::toggle, null, null).clip(top, bottom));
@@ -571,11 +545,9 @@ public class QwenTestMenuScreen extends MenuScreen {
          float trackY = y + 19.0F;
          DrawUtil.drawRoundedRect(m, x, trackY, w, 2.5F, BorderRadius.all(1.2F), new ColorRGBA(255, 255, 255, 16.0F * a));
          float fill = Math.max(2.5F, w * shownPct);
-         DrawUtil.drawRoundedRect(m, x, trackY, fill, 2.5F, BorderRadius.all(1.2F),
-               Gradient.of(accent.withAlpha(220.0F * a), accent2.withAlpha(220.0F * a), accent2.withAlpha(180.0F * a), accent.withAlpha(200.0F * a)));
-         float kx = x + w * shownPct;
-         DrawUtil.drawShadow(m, kx - 3.0F, trackY - 2.0F, 7.0F, 6.5F, 6.0F, BorderRadius.all(3.2F), accent.withAlpha(90.0F * a));
-         DrawUtil.drawRoundedRect(m, kx - 3.0F, trackY - 2.0F, 6.0F, 6.5F, BorderRadius.all(3.2F), new ColorRGBA(248, 249, 253, 250.0F * a));
+          DrawUtil.drawRoundedRect(m, x, trackY, fill, 2.5F, BorderRadius.all(1.2F), accent.withAlpha(220.0F * a));
+          float kx = x + w * shownPct;
+          DrawUtil.drawRoundedRect(m, kx - 3.0F, trackY - 2.0F, 6.0F, 6.5F, BorderRadius.all(3.2F), new ColorRGBA(248, 249, 253, 250.0F * a));
 
          this.hits.add(new Hit(x, y + 13.0F, w, 11.0F, () -> {
             this.slider = num;
@@ -677,8 +649,8 @@ public class QwenTestMenuScreen extends MenuScreen {
             }, null, null).clip(top, bottom));
          }
       } else if (s instanceof ButtonSetting button) {
-         DrawUtil.drawRoundedRect(m, x, y + 1.0F, w, 14.0F, BorderRadius.all(3.0F), accent.withAlpha(42.0F * a));
-         DrawUtil.drawRoundedBorder(m, x, y + 1.0F, w, 14.0F, -0.5F, BorderRadius.all(3.0F), accent.withAlpha(90.0F * a));
+          DrawUtil.drawRoundedRect(m, x, y + 1.0F, w, 14.0F, BorderRadius.all(3.0F), accent.withAlpha(48.0F * a));
+          DrawUtil.drawRoundedBorder(m, x, y + 1.0F, w, 14.0F, -0.5F, BorderRadius.all(3.0F), new ColorRGBA(112, 122, 138, 72.0F * a));
          ctx.drawText(font, fit(font, s.getName(), w - 8.0F), x + (w - font.width(fit(font, s.getName(), w - 8.0F))) / 2.0F,
                y + 5.0F, text);
          this.hits.add(new Hit(x, y, w, 16.0F, () -> {

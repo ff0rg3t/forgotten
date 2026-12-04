@@ -109,17 +109,10 @@ public class NewTabsMenuScreen extends TabsMenuScreen {
    }
 
    private void window(MatrixStack m, Theme theme, float x, float y, float w, float h, float a) {
-      BorderRadius r = BorderRadius.all(4.0F);
-      DrawUtil.drawShadow(m, x, y + 3.0F, w, h, 30.0F, r, new ColorRGBA(0, 0, 0, 150.0F * a));
-      DrawUtil.drawShadow(m, x, y, w, h, 40.0F, r, theme.getColor().withAlpha(26.0F * a));
-      DrawUtil.drawBlur(m, x, y, w, h, 16.0F, r, new ColorRGBA(255, 255, 255, 255.0F * a));
-      ColorRGBA top = new ColorRGBA(17, 17, 23, 222.0F * a);
-      ColorRGBA low = new ColorRGBA(9, 9, 13, 238.0F * a);
-      DrawUtil.drawRoundedRect(m, x, y, w, h, r, Gradient.of(top, low, top, low));
-      ColorRGBA hi = new ColorRGBA(255, 255, 255, 15.0F * a);
-      ColorRGBA clear = new ColorRGBA(255, 255, 255, 0);
-      DrawUtil.drawRoundedRect(m, x + 1.0F, y + 1.0F, w - 2.0F, 26.0F, BorderRadius.top(9.0F, 9.0F), Gradient.of(hi, clear, hi, clear));
-      DrawUtil.drawRoundedBorder(m, x, y, w, h, -0.5F, r, new ColorRGBA(255, 255, 255, 24.0F * a));
+       BorderRadius r = BorderRadius.all(4.0F);
+       DrawUtil.drawRoundedRect(m, x, y, w, h, r, new ColorRGBA(14, 16, 20, 242.0F * a));
+       DrawUtil.drawRoundedBorder(m, x, y, w, h, -0.5F, r, new ColorRGBA(112, 122, 138, 88.0F * a));
+       DrawUtil.drawRect(m, x + 1.0F, y + HEADER, w - 2.0F, 0.5F, new ColorRGBA(112, 122, 138, 42.0F * a));
    }
 
    private void header(CustomDrawContext ctx, MatrixStack m, Theme theme, float x, float y, float w, float a) {
@@ -133,8 +126,7 @@ public class NewTabsMenuScreen extends TabsMenuScreen {
       ColorRGBA c2 = theme.getSecondColor().withAlpha(255.0F * a);
       float lx = x + 11.0F;
       float ly = y + 8.0F;
-      DrawUtil.drawShadow(m, lx, ly, 14.0F, 14.0F, 9.0F, BorderRadius.all(4.0F), theme.getColor().withAlpha(100.0F * a));
-      DrawUtil.drawRoundedRect(m, lx, ly, 14.0F, 14.0F, BorderRadius.all(4.0F), Gradient.of(c1, c2, c1, c2));
+       DrawUtil.drawRoundedRect(m, lx, ly, 14.0F, 14.0F, BorderRadius.all(4.0F), c1.withAlpha(210.0F * a));
       Font logo = Fonts.LOGO.getFont(7.0F);
       ctx.drawText(logo, "f", lx + 7.0F - logo.width("f") / 2.0F, ly + 9.0F, new ColorRGBA(255, 255, 255, 255.0F * a));
       ctx.drawText(Fonts.LOGO.getFont(9.0F), "Forgotten", lx + 20.0F, y + 8.0F, new ColorRGBA(248, 248, 252, 255.0F * a));
@@ -169,8 +161,8 @@ public class NewTabsMenuScreen extends TabsMenuScreen {
 
    private void strip(CustomDrawContext ctx, MatrixStack m, Theme theme, float sx, float sy, float sw, float a) {
       Category[] cats = Category.values();
-      DrawUtil.drawRoundedRect(m, sx, sy, sw, STRIP_H, BorderRadius.all(6.0F), new ColorRGBA(255, 255, 255, 7.0F * a));
-      DrawUtil.drawRoundedBorder(m, sx, sy, sw, STRIP_H, -0.5F, BorderRadius.all(6.0F), new ColorRGBA(255, 255, 255, 10.0F * a));
+       DrawUtil.drawRoundedRect(m, sx, sy, sw, STRIP_H, BorderRadius.all(4.0F), new ColorRGBA(9, 11, 14, 220.0F * a));
+       DrawUtil.drawRoundedBorder(m, sx, sy, sw, STRIP_H, -0.5F, BorderRadius.all(4.0F), new ColorRGBA(112, 122, 138, 58.0F * a));
       float tw = (sw - 4.0F) / (float)cats.length;
       boolean searching = !this.query.isEmpty();
       // плашка едет за выбранной вкладкой; во время поиска гаснет
@@ -179,9 +171,8 @@ public class NewTabsMenuScreen extends TabsMenuScreen {
       if (ia > 0.01F) {
          ColorRGBA k1 = theme.getColor().withAlpha(75.0F * ia);
          ColorRGBA k2 = theme.getSecondColor().withAlpha(45.0F * ia);
-         DrawUtil.drawShadow(m, ix, sy + 2.0F, tw, STRIP_H - 4.0F, 10.0F, BorderRadius.all(5.0F), theme.getColor().withAlpha(70.0F * ia));
-         DrawUtil.drawRoundedRect(m, ix, sy + 2.0F, tw, STRIP_H - 4.0F, BorderRadius.all(5.0F), Gradient.of(k1, k1, k2, k2));
-         DrawUtil.drawRoundedBorder(m, ix, sy + 2.0F, tw, STRIP_H - 4.0F, -0.5F, BorderRadius.all(5.0F), theme.getColor().withAlpha(140.0F * ia));
+          DrawUtil.drawRoundedRect(m, ix, sy + 2.0F, tw, STRIP_H - 4.0F, BorderRadius.all(4.0F), new ColorRGBA(38, 43, 51, 230.0F * ia));
+          DrawUtil.drawRoundedRect(m, ix + 5.0F, sy + STRIP_H - 4.0F, tw - 10.0F, 1.0F, BorderRadius.all(0.5F), theme.getColor().withAlpha(190.0F * ia));
       }
 
       Font icon = Fonts.ICONS.getFont(7.0F);
@@ -320,21 +311,19 @@ public class NewTabsMenuScreen extends TabsMenuScreen {
       BorderRadius r = BorderRadius.all(6.0F);
       DrawUtil.drawRoundedRect(m, cx, cy, cw, CARD_H, r, new ColorRGBA(255, 255, 255, (7.0F + 5.0F * hv) * a));
       if (on > 0.01F) {
-         ColorRGBA from = theme.getColor().withAlpha(50.0F * on * a);
-         ColorRGBA to = theme.getSecondColor().withAlpha(6.0F * on * a);
-         DrawUtil.drawRoundedRect(m, cx, cy, cw, CARD_H, r, Gradient.of(from, from, to, to));
-         DrawUtil.drawRoundedRect(m, cx + 0.5F, cy + 8.0F, 1.5F, CARD_H - 16.0F, BorderRadius.all(0.75F), theme.getColor().withAlpha(255.0F * on * a));
+         DrawUtil.drawRoundedRect(m, cx, cy, cw, CARD_H, r, new ColorRGBA(32, 37, 44, 210.0F * on * a));
+         DrawUtil.drawRoundedRect(m, cx + 0.5F, cy + 8.0F, 1.5F, CARD_H - 16.0F,
+               BorderRadius.all(0.75F), theme.getColor().withAlpha(220.0F * on * a));
       }
 
-      ColorRGBA rim = new ColorRGBA(255, 255, 255, 10.0F * a).mix(theme.getColor().withAlpha(90.0F * a), on).mix(new ColorRGBA(255, 255, 255, 110.0F * a), sel);
+      ColorRGBA rim = new ColorRGBA(112, 122, 138, (52.0F + 42.0F * sel) * a);
       DrawUtil.drawRoundedBorder(m, cx, cy, cw, CARD_H, -0.5F, r, rim);
       // переключатель
       float swW = 16.0F;
       float swH = 9.0F;
       float swX = cx + cw - 9.0F - swW;
       float swY = cy + (CARD_H - swH) / 2.0F;
-      DrawUtil.drawRoundedRect(m, swX, swY, swW, swH, BorderRadius.all(4.5F), new ColorRGBA(255, 255, 255, 22.0F * a).mix(theme.getColor().withAlpha(235.0F * a), on));
-      DrawUtil.drawShadow(m, swX + 1.5F + 7.0F * on, swY + 1.5F, 6.0F, 6.0F, 4.0F, BorderRadius.all(3.0F), new ColorRGBA(0, 0, 0, 90.0F * a));
+       DrawUtil.drawRoundedRect(m, swX, swY, swW, swH, BorderRadius.all(4.5F), new ColorRGBA(38, 43, 51, 255.0F * a).mix(theme.getColor().withAlpha(235.0F * a), on));
       DrawUtil.drawRoundedRect(m, swX + 1.5F + 7.0F * on, swY + 1.5F, 6.0F, 6.0F, BorderRadius.all(3.0F), new ColorRGBA(255, 255, 255, 255.0F * a));
       float right = swX - 5.0F;
       String key = this.bindingModule == module ? "..." : module.getKeyCode() > 0 ? Keyboard.getKeyName(module.getKeyCode()) : null;
@@ -367,8 +356,8 @@ public class NewTabsMenuScreen extends TabsMenuScreen {
 
    private void side(CustomDrawContext ctx, MatrixStack m, Theme theme, float sx, float top, float sw, float bottom, float a) {
       float h = bottom - top;
-      DrawUtil.drawRoundedRect(m, sx, top, sw, h, BorderRadius.all(7.0F), new ColorRGBA(255, 255, 255, 6.0F * a));
-      DrawUtil.drawRoundedBorder(m, sx, top, sw, h, -0.5F, BorderRadius.all(7.0F), new ColorRGBA(255, 255, 255, 11.0F * a));
+       DrawUtil.drawRoundedRect(m, sx, top, sw, h, BorderRadius.all(6.0F), new ColorRGBA(9, 11, 14, 220.0F * a));
+       DrawUtil.drawRoundedBorder(m, sx, top, sw, h, -0.5F, BorderRadius.all(6.0F), new ColorRGBA(112, 122, 138, 58.0F * a));
       Module module = selected;
       float e = ease(this.selectedAt, 220.0F);
       float pa = a * e;
@@ -460,7 +449,6 @@ public class NewTabsMenuScreen extends TabsMenuScreen {
       float y = top + h * 0.22F;
       Category cat = this.query.isEmpty() ? tab : Category.MISC;
       Font big = Fonts.ICONS.getFont(18.0F);
-      DrawUtil.drawShadow(m, cx - 14.0F, y - 4.0F, 28.0F, 28.0F, 18.0F, BorderRadius.all(14.0F), theme.getColor().withAlpha(45.0F * a));
       ctx.drawText(big, cat.getIcon(), cx - big.width(cat.getIcon()) / 2.0F, y, theme.getColor().mix(WHITE, 0.15F).withAlpha(200.0F * a));
       y += 30.0F;
       Font title = Fonts.MEDIUM.getFont(8.0F);
@@ -507,11 +495,8 @@ public class NewTabsMenuScreen extends TabsMenuScreen {
          ColorRGBA a1 = new ColorRGBA(t.getColor1()).withAlpha(255.0F * ga);
          ColorRGBA a2 = new ColorRGBA(t.getColor2()).withAlpha(255.0F * ga);
          DrawUtil.drawRoundedRect(m, x, y, cw, ch, BorderRadius.all(6.0F), new ColorRGBA(255, 255, 255, (7.0F + 6.0F * hv) * ga));
-         if (act > 0.01F) {
-            DrawUtil.drawShadow(m, x, y, cw, ch, 12.0F, BorderRadius.all(6.0F), a1.withAlpha(60.0F * act * ga));
-         }
-
-         DrawUtil.drawRoundedBorder(m, x, y, cw, ch, -0.5F, BorderRadius.all(6.0F), new ColorRGBA(255, 255, 255, 12.0F * ga).mix(a1.withAlpha(220.0F * ga), act));
+         DrawUtil.drawRoundedBorder(m, x, y, cw, ch, -0.5F, BorderRadius.all(6.0F),
+               new ColorRGBA(112, 122, 138, (48.0F + 54.0F * act) * ga));
          DrawUtil.drawRoundedRect(m, x + 5.0F, y + 5.0F, cw - 10.0F, 20.0F, BorderRadius.all(4.0F), Gradient.of(a1, a1, a2, a2));
          Font font = Fonts.MEDIUM.getFont(6.8F);
          ctx.drawText(font, fit(font, t.getName(), cw - 22.0F), x + 7.0F, y + 30.0F, GREY.mix(WHITE, Math.max(act, hv * 0.6F)).withAlpha(255.0F * ga));

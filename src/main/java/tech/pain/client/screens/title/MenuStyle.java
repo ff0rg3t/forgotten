@@ -59,20 +59,18 @@ public final class MenuStyle implements IMinecraft {
 
    private static final float R = 5.0F;
 
-   /** Вид «Pain»: плотная тёмная плашка, тонкий обод; при наведении обод и полоска снизу цвета темы. */
-   private static void painBox(MatrixStack m, float x, float y, float w, float h, boolean hovered, float a) {
-      Theme theme = Pain.getInstance().getThemeManager().getCurrentTheme();
-      BorderRadius r = BorderRadius.all(Math.min(R, h / 2.0F));
-      DrawUtil.drawShadow(m, x, y + 1.0F, w, h, 6.0F, r, new ColorRGBA(0, 0, 0, 80.0F * a));
-      ColorRGBA top = hovered ? new ColorRGBA(30, 30, 40, 225.0F * a) : new ColorRGBA(18, 18, 24, 215.0F * a);
-      ColorRGBA bottom = hovered ? new ColorRGBA(20, 20, 28, 225.0F * a) : new ColorRGBA(11, 11, 15, 215.0F * a);
-      DrawUtil.drawRoundedRect(m, x, y, w, h, r, Gradient.of(top, bottom, top, bottom));
-      DrawUtil.drawRoundedBorder(m, x, y, w, h, -0.5F, r, hovered ? theme.getColor().withAlpha(150.0F * a) : new ColorRGBA(255, 255, 255, 22.0F * a));
-      if (hovered) {
-         ColorRGBA c1 = theme.getColor().withAlpha(255.0F * a);
-         ColorRGBA c2 = theme.getSecondColor().withAlpha(255.0F * a);
-         DrawUtil.drawRoundedRect(m, x + 2.0F, y + h - 1.5F, w - 4.0F, 1.0F, BorderRadius.all(0.5F), Gradient.of(c1, c1, c2, c2));
-      }
+    /** Вид «Pain»: плотная тёмная плашка, тонкий обод; при наведении обод и полоска снизу цвета темы. */
+    private static void painBox(MatrixStack m, float x, float y, float w, float h, boolean hovered, float a) {
+       Theme theme = Pain.getInstance().getThemeManager().getCurrentTheme();
+       BorderRadius r = BorderRadius.all(Math.min(R, h / 2.0F));
+       DrawUtil.drawRoundedRect(m, x, y, w, h, r,
+             hovered ? new ColorRGBA(32, 37, 44, 238.0F * a) : new ColorRGBA(18, 21, 26, 232.0F * a));
+       DrawUtil.drawRoundedBorder(m, x, y, w, h, -0.5F, r,
+             hovered ? new ColorRGBA(150, 160, 176, 110.0F * a) : new ColorRGBA(112, 122, 138, 62.0F * a));
+       if (hovered) {
+          DrawUtil.drawRoundedRect(m, x + 2.0F, y + h - 1.5F, w - 4.0F, 1.0F,
+                BorderRadius.all(0.5F), theme.getColor().withAlpha(190.0F * a));
+       }
    }
 
    public static boolean button(DrawContext context, int x, int y, int w, int h, boolean hovered, boolean active, float alpha) {
@@ -95,9 +93,8 @@ public final class MenuStyle implements IMinecraft {
          float a = alpha * (active ? 1.0F : 0.5F);
          HudStyle.glass(m, (float)x, (float)y, (float)w, (float)h, r, a, false);
          if (hovered && active) {
-            ColorRGBA g1 = theme.getColor().withAlpha(90.0F * a);
-            ColorRGBA g2 = theme.getSecondColor().withAlpha(55.0F * a);
-            DrawUtil.drawRoundedRect(m, (float)x, (float)y, (float)w, (float)h, r, Gradient.of(g1, g1, g2, g2));
+             ColorRGBA g1 = theme.getColor().withAlpha(82.0F * a);
+             DrawUtil.drawRoundedRect(m, (float)x, (float)y, (float)w, (float)h, r, g1);
             DrawUtil.drawRoundedBorder(m, (float)x, (float)y, (float)w, (float)h, -0.5F, r, new ColorRGBA(255, 255, 255, 90.0F * a));
          }
 
@@ -118,9 +115,8 @@ public final class MenuStyle implements IMinecraft {
             painBox(m, (float)x, (float)y, (float)w, (float)h, false, alpha);
             BorderRadius r = BorderRadius.all(Math.min(R, (float)h / 2.0F));
             float fill = Math.max(4.0F, (float)((double)w * Math.max(0.0, Math.min(1.0, value))));
-            ColorRGBA g1 = theme.getColor().withAlpha((hovered ? 150.0F : 110.0F) * alpha);
-            ColorRGBA g2 = theme.getSecondColor().withAlpha((hovered ? 110.0F : 70.0F) * alpha);
-            DrawUtil.drawRoundedRect(m, (float)x, (float)y, fill, (float)h, r, Gradient.of(g2, g2, g1, g1));
+             ColorRGBA g1 = theme.getColor().withAlpha((hovered ? 170.0F : 130.0F) * alpha);
+             DrawUtil.drawRoundedRect(m, (float)x, (float)y, fill, (float)h, r, g1);
             DrawUtil.drawRoundedRect(m, (float)x + fill - 3.0F, (float)y + 2.0F, 2.0F, (float)h - 4.0F, BorderRadius.all(1.0F), new ColorRGBA(255, 255, 255, 240.0F * alpha));
             if (hovered) {
                DrawUtil.drawRoundedBorder(m, (float)x, (float)y, (float)w, (float)h, -0.5F, r, theme.getColor().withAlpha(150.0F * alpha));
@@ -141,9 +137,8 @@ public final class MenuStyle implements IMinecraft {
          DrawUtil.drawRoundedRect(m, (float)x, (float)y, (float)w, (float)h, r, new ColorRGBA(20, 22, 32, 130.0F * alpha));
          DrawUtil.drawRoundedRect(m, (float)x, (float)y, (float)w, (float)h, r, new ColorRGBA(255, 255, 255, 14.0F * alpha));
          float fill = Math.max((float)h, (float)((double)w * Math.max(0.0, Math.min(1.0, value))));
-         ColorRGBA g1 = theme.getColor().withAlpha((hovered ? 170.0F : 130.0F) * alpha);
-         ColorRGBA g2 = theme.getSecondColor().withAlpha((hovered ? 150.0F : 110.0F) * alpha);
-         DrawUtil.drawRoundedRect(m, (float)x, (float)y, fill, (float)h, r, Gradient.of(g2, g2, g1, g1));
+          ColorRGBA g1 = theme.getColor().withAlpha((hovered ? 180.0F : 140.0F) * alpha);
+          DrawUtil.drawRoundedRect(m, (float)x, (float)y, fill, (float)h, r, g1);
          DrawUtil.drawRoundedRect(m, (float)x + fill - 4.0F, (float)y + 2.0F, 2.5F, (float)h - 4.0F, BorderRadius.all(1.25F), new ColorRGBA(255, 255, 255, 230.0F * alpha));
          DrawUtil.drawRoundedBorder(m, (float)x, (float)y, (float)w, (float)h, -0.5F, r, new ColorRGBA(255, 255, 255, (hovered ? 140.0F : 70.0F) * alpha));
          return true;
@@ -188,10 +183,7 @@ public final class MenuStyle implements IMinecraft {
          MatrixStack m = context.getMatrices();
          BorderRadius r = BorderRadius.all(10.0F);
          if (pain()) {
-            ColorRGBA top = new ColorRGBA(18, 18, 24, 215);
-            ColorRGBA bottom = new ColorRGBA(11, 11, 15, 225);
-            DrawUtil.drawShadow(m, x, y + 1.0F, w, h, 10.0F, r, new ColorRGBA(0, 0, 0, 90));
-            DrawUtil.drawRoundedRect(m, x, y, w, h, r, Gradient.of(top, bottom, top, bottom));
+             DrawUtil.drawRoundedRect(m, x, y, w, h, r, new ColorRGBA(15, 18, 22, 238));
             DrawUtil.drawRoundedBorder(m, x, y, w, h, -0.5F, r, new ColorRGBA(255, 255, 255, 26));
          } else {
             HudStyle.glass(m, x, y, w, h, r, 1.0F, true);
@@ -239,9 +231,8 @@ public final class MenuStyle implements IMinecraft {
          BorderRadius r = BorderRadius.all(R);
          float s = (float)size;
          if (checked) {
-            ColorRGBA c1 = theme.getColor().withAlpha(230.0F * alpha);
-            ColorRGBA c2 = theme.getSecondColor().withAlpha(230.0F * alpha);
-            DrawUtil.drawRoundedRect(m, (float)x, (float)y, s, s, r, Gradient.of(c1, c2, c1, c2));
+             ColorRGBA c1 = theme.getColor().withAlpha(230.0F * alpha);
+             DrawUtil.drawRoundedRect(m, (float)x, (float)y, s, s, r, c1);
             DrawUtil.drawRoundedRect(m, (float)x + s * 0.32F, (float)y + s * 0.32F, s * 0.36F, s * 0.36F, BorderRadius.all(1.5F), new ColorRGBA(255, 255, 255, 245.0F * alpha));
          } else {
             DrawUtil.drawRoundedRect(m, (float)x, (float)y, s, s, r, new ColorRGBA(10, 10, 14, 220.0F * alpha));
@@ -266,9 +257,8 @@ public final class MenuStyle implements IMinecraft {
          float py = (float)y - 3.0F;
          float pw = (float)w + 6.0F;
          float ph = (float)h + 6.0F;
-         DrawUtil.drawShadow(m, px, py, pw, ph, 8.0F, r, new ColorRGBA(0, 0, 0, 120));
-         DrawUtil.drawRoundedRect(m, px, py, pw, ph, r, new ColorRGBA(10, 10, 14, 240));
-         DrawUtil.drawRoundedBorder(m, px, py, pw, ph, -0.5F, r, theme.getColor().withAlpha(110.0F));
+          DrawUtil.drawRoundedRect(m, px, py, pw, ph, r, new ColorRGBA(10, 10, 14, 240));
+          DrawUtil.drawRoundedBorder(m, px, py, pw, ph, -0.5F, r, new ColorRGBA(112, 122, 138, 90));
          return true;
       } catch (Throwable e) {
          fail(e);
@@ -282,12 +272,7 @@ public final class MenuStyle implements IMinecraft {
          context.draw();
          MatrixStack m = context.getMatrices();
          Theme theme = Pain.getInstance().getThemeManager().getCurrentTheme();
-         ColorRGBA top = new ColorRGBA(8, 8, 12, 150);
-         ColorRGBA bottom = new ColorRGBA(8, 8, 12, 205);
-         DrawUtil.drawRoundedRect(m, 0.0F, 0.0F, (float)width, (float)height, BorderRadius.ZERO, Gradient.of(top, bottom, top, bottom));
-         ColorRGBA clear = theme.getColor().withAlpha(0);
-         ColorRGBA glow = theme.getColor().withAlpha(26);
-         DrawUtil.drawRoundedRect(m, 0.0F, (float)height * 0.6F, (float)width, (float)height * 0.4F, BorderRadius.ZERO, Gradient.of(clear, glow, clear, glow));
+          DrawUtil.drawRect(m, 0.0F, 0.0F, (float)width, (float)height, new ColorRGBA(8, 9, 12, 182));
          return true;
       } catch (Throwable e) {
          fail(e);

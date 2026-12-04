@@ -299,99 +299,27 @@ public class RockMenuScreen extends MenuScreen {
       this.mouseX = (this.mouseX - sw / 2.0F) / scale + sw / 2.0F;
       this.mouseY = (this.mouseY - sh / 2.0F) / scale + sh / 2.0F;
 
-       Theme theme = theme();
-       boolean testX = this.testX();
-       boolean revealClip = false;
+      Theme theme = theme();
+      boolean glass = this.glass();
+      boolean liquid = this.liquid();
+      boolean testX = this.testX();
+      boolean revealClip = false;
        if (!this.embedded) {
-          // Открытие: шторка на scissor вместо stencil — трафарет ломался при активном
-          // шейдерпаке, из-за чего весь GUI отсекался и оставалась только тень.
-          DrawUtil.drawShadow(m, this.x, this.y, this.w, this.h, 24.0F, BorderRadius.all(this.uiRadius()), new ColorRGBA(0, 0, 0, 140.0F * Math.min(1.0F, time)));
           float revealW = Math.max(1.0F, this.w * MathHelper.clamp(time, 0.0F, 1.0F));
           if (revealW < this.w - 0.5F) {
              ctx.enableScissor((int)Math.floor(this.x), (int)Math.floor(this.y), (int)Math.ceil(this.x + revealW), (int)Math.ceil(this.y + this.h));
              revealClip = true;
           }
-          DrawUtil.drawBlur(m, this.x, this.y, this.w, this.h, testX ? 5.0F : 18.0F, BorderRadius.all(this.uiRadius()), new ColorRGBA(255, 255, 255, 255.0F * a));
        }
 
-       boolean glass = this.glass();
-      boolean liquid = this.liquid();
-      if (glass) {
-         // стекло: за окном сильный блюр, поверх лёгкое затемнение, белёсый тон и блик сверху
-         if (this.embedded) {
-            // на 3D-экране блюра нет: сплошной серо-синий фон, поверх — блик и обод стекла
-            DrawUtil.drawRoundedRect(m, this.x, this.y, this.w, this.h, BorderRadius.all(RADIUS), new ColorRGBA(46, 52, 66, 255));
-         }
-
-         tech.pain.client.hud.HudStyle.glass(m, this.x, this.y, this.w, this.h, BorderRadius.all(RADIUS), a, !this.embedded);
-      } else if (liquid) {
-         // Test: жидкая чёрная поверхность с движущимся бликом.
-         float sec = (float)(System.currentTimeMillis() % 3600000L) / 1000.0F;
-         DrawUtil.drawLiquidPanel(m, this.x, this.y, this.w, this.h, BorderRadius.all(this.uiRadius()), sec,
-               new ColorRGBA(0, 0, 0, 238.0F * a),
-               theme.getColor().withAlpha((int)(165.0F * a)),
-               new ColorRGBA(255, 255, 255, (int)(70.0F * a)));
-      } else if (this.testX()) {
-         // TestX: sci-fi HUD — матовый индиго-градиент, тонкая сетка и пробегающий сканирующий луч.
-         BorderRadius panelRadius = BorderRadius.all(this.uiRadius());
-         ColorRGBA baseTop = new ColorRGBA(25, 20, 45, 250.0F * a);
-         ColorRGBA baseBottom = new ColorRGBA(9, 13, 24, 250.0F * a);
-         ColorRGBA baseRight = new ColorRGBA(12, 25, 40, 250.0F * a);
-         DrawUtil.drawRoundedRect(m, this.x, this.y, this.w, this.h, panelRadius, Gradient.of(baseTop, baseBottom, baseRight, baseBottom));
-
-         ColorRGBA glow = theme.getColor().withAlpha(38.0F * a);
-         ColorRGBA glowRight = theme.getSecondColor().withAlpha(12.0F * a);
-         DrawUtil.drawRoundedRect(m, this.x + 1.0F, this.y + 1.0F, this.w - 2.0F, 52.0F,
-               new BorderRadius(this.uiRadius(), this.uiRadius(), 3.0F, 3.0F), Gradient.of(glow, new ColorRGBA(0, 0, 0, 0), glowRight, new ColorRGBA(0, 0, 0, 0)));
-
-         // Тонкая техно-сетка на всём окне, оставляя отступ от рамки.
-         ColorRGBA grid = new ColorRGBA(190, 210, 255, 20.0F * a);
-         for (int row = 1; row <= 18; row++) {
-            float lineY = this.y + 42.0F + row * 14.0F;
-            if (lineY < this.y + this.h - 2.0F) {
-               DrawUtil.drawRect(m, this.x + 2.0F, lineY, this.w - 4.0F, 0.8F, grid);
-            }
-         }
-         for (int col = 1; col <= 14; col++) {
-            float lineX = this.x + col * 32.0F;
-            if (lineX < this.x + this.w - 2.0F) {
-               DrawUtil.drawRect(m, lineX, this.y + 40.0F, 0.8F, this.h - 42.0F, grid);
-            }
-         }
-
-         // Плавный вертикальный сканер и отдельная горизонтальная линия сканирования.
-         float sweepW = Math.min(54.0F, this.w - 4.0F);
-         float sweepRange = Math.max(0.0F, this.w - sweepW - 4.0F);
-         float phase = (float)(Math.sin(System.currentTimeMillis() * 0.0015D) * 0.5D + 0.5D);
-         float sweepX = this.x + 2.0F + phase * sweepRange;
-         ColorRGBA clear = new ColorRGBA(255, 255, 255, 0);
-         ColorRGBA beam = theme.getColor().withAlpha(58.0F * a);
-         DrawUtil.drawRoundedRect(m, sweepX, this.y + 2.0F, sweepW, this.h - 4.0F, BorderRadius.all(4.0F),
-               Gradient.of(clear, clear, beam, beam));
-         float scanPhase = (float)(System.currentTimeMillis() % 2600L) / 2600.0F;
-         float scanY = this.y + 42.0F + scanPhase * Math.max(1.0F, this.h - 48.0F);
-         DrawUtil.drawRect(m, this.x + 2.0F, scanY, this.w - 4.0F, 1.2F, theme.getSecondColor().withAlpha(85.0F * a));
-         DrawUtil.drawRect(m, this.x + 2.0F, scanY - 2.0F, this.w - 4.0F, 0.6F, theme.getColor().withAlpha(34.0F * a));
-
-         // Четыре коротких угловых маркера вместо обычной рамки.
-         ColorRGBA frame = theme.getColor().withAlpha(255.0F * a);
-         float corner = Math.min(22.0F, Math.min(this.w, this.h) * 0.10F);
-         DrawUtil.drawRect(m, this.x + 2.0F, this.y + 2.0F, corner, 1.4F, frame);
-         DrawUtil.drawRect(m, this.x + 2.0F, this.y + 2.0F, 1.4F, corner, frame);
-         DrawUtil.drawRect(m, this.x + this.w - corner - 2.0F, this.y + 2.0F, corner, 1.4F, frame);
-         DrawUtil.drawRect(m, this.x + this.w - 3.4F, this.y + 2.0F, 1.4F, corner, frame);
-         DrawUtil.drawRect(m, this.x + 2.0F, this.y + this.h - 3.4F, corner, 1.4F, frame);
-         DrawUtil.drawRect(m, this.x + 2.0F, this.y + this.h - corner - 2.0F, 1.4F, corner, frame);
-         DrawUtil.drawRect(m, this.x + this.w - corner - 2.0F, this.y + this.h - 3.4F, corner, 1.4F, frame);
-         DrawUtil.drawRect(m, this.x + this.w - 3.4F, this.y + this.h - corner - 2.0F, 1.4F, corner, frame);
-         DrawUtil.drawRoundedBorder(m, this.x, this.y, this.w, this.h, 0.5F, BorderRadius.ZERO, theme.getColor().withAlpha(70.0F * a));
-      } else {
-         DrawUtil.drawRoundedRect(m, this.x, this.y, this.w, this.h, BorderRadius.all(RADIUS), new ColorRGBA(12, 12, 16, this.embedded ? 255.0F : 228.0F * a));
-      }
-
-      ColorRGBA line = testX
-            ? theme.getColor().withAlpha(58.0F * a)
-            : new ColorRGBA(255, 255, 255, (glass ? 34.0F : 16.0F) * a);
+      BorderRadius panelRadius = BorderRadius.all(this.uiRadius());
+      DrawUtil.drawRoundedRect(m, this.x, this.y, this.w, this.h, panelRadius,
+            new ColorRGBA(14, 16, 20, 242.0F * a));
+      DrawUtil.drawRoundedBorder(m, this.x, this.y, this.w, this.h, -0.5F, panelRadius,
+            new ColorRGBA(112, 122, 138, 82.0F * a));
+      DrawUtil.drawRoundedRect(m, this.x + 1.5F, this.y + 3.0F, 1.5F,
+            Math.max(2.0F, this.h - 6.0F), BorderRadius.all(0.75F), theme.getColor().withAlpha(120.0F * a));
+      ColorRGBA line = new ColorRGBA(112, 122, 138, 46.0F * a);
       // «Табы»: категории вкладками сверху, без боковой полосы; ниже всё как обычно, только начинается под вкладками
       boolean tabs = !this.cinema && Menu.INSTANCE.style.is("Табы");
       float listX;
@@ -428,16 +356,9 @@ public class RockMenuScreen extends MenuScreen {
          this.h += TABS;
       }
 
-       if (!liquid && !testX) {
-          DrawUtil.drawRoundedBorder(m, this.x, this.y, this.w, this.h, -0.5F, BorderRadius.all(RADIUS), new ColorRGBA(255, 255, 255, glass ? 110.0F * a : 26.0F * a));
-       }
-       this.renderPicker(ctx, m, a);
-       if (!this.embedded) {
-          // светящаяся кромка на границе растворения
-          DrawUtil.drawMetanoise(m, this.x, this.y, this.w, this.h, time, this.uiRadius(), new ColorRGBA(0, 0, 0, 0), theme.getColor());
-          if (revealClip) {
-             ctx.disableScissor();
-          }
+      this.renderPicker(ctx, m, a);
+      if (revealClip) {
+          ctx.disableScissor();
        }
 
        m.pop();
@@ -490,10 +411,9 @@ public class RockMenuScreen extends MenuScreen {
 
    /** Полоса вкладок: лого, категории с иконкой и названием, бегущая подсветка под выбранной, темы справа. */
    private void renderTabs(CustomDrawContext ctx, MatrixStack m, Theme theme, float a) {
-      ColorRGBA c1 = theme.getColor().withAlpha(255.0F * a);
-      ColorRGBA c2 = theme.getSecondColor().withAlpha(255.0F * a);
       float ty = this.y;
-      DrawUtil.drawTexture(m, Pain.id("textures/badge/forgotten_logo.png"), this.x + 10.0F, ty + 6.5F, 10.0F, 10.0F, Gradient.of(c1, c2, c1, c2));
+      DrawUtil.drawTexture(m, Pain.id("textures/badge/forgotten_logo.png"), this.x + 10.0F, ty + 6.5F, 10.0F, 10.0F,
+            new ColorRGBA(238, 240, 244, 255.0F * a));
       ctx.drawText(Fonts.LOGO.getFont(8.5F), "Forgotten", this.x + 25.0F, ty + 9.0F, new ColorRGBA(245, 245, 250, 255.0F * a));
       float start = this.x + 58.0F;
       float end = this.x + this.w - 30.0F;
@@ -548,8 +468,8 @@ public class RockMenuScreen extends MenuScreen {
          // подсветка перетекает к выбранной вкладке
          float px = this.smooth("tab_line_x", selX);
          float pw = this.smooth("tab_line_w", selW);
-         DrawUtil.drawShadow(m, px, ty + TABS - 3.0F, pw, 2.0F, 6.0F, BorderRadius.all(1.0F), theme.getColor().withAlpha(120.0F * a));
-         DrawUtil.drawRoundedRect(m, px, ty + TABS - 3.0F, pw, 2.0F, BorderRadius.all(1.0F), Gradient.of(c1, c2, c1, c2));
+         DrawUtil.drawRoundedRect(m, px, ty + TABS - 2.0F, pw, 1.0F,
+               BorderRadius.all(0.5F), theme.getColor().withAlpha(210.0F * a));
       }
    }
 
@@ -598,15 +518,9 @@ public class RockMenuScreen extends MenuScreen {
       float hover = this.hover(module, hovered);
       float enabled = module.getAnimation().getValue();
       float sel = this.hover("msel_" + module.getName(), this.selected == module);
-      boolean testX = this.testX();
-      ColorRGBA bg = new ColorRGBA(255, 255, 255, (testX ? 8.0F : 6.0F) * hover * a + (testX ? 11.0F : 5.0F) * sel * a);
-      DrawUtil.drawRoundedRect(m, rx, ry, rw, 15.0F, BorderRadius.all(testX ? 1.0F : 3.0F), bg);
+      ColorRGBA bg = new ColorRGBA(255, 255, 255, 6.0F * hover * a + 7.0F * sel * a);
+      DrawUtil.drawRoundedRect(m, rx, ry, rw, 15.0F, BorderRadius.all(3.0F), bg);
       if (enabled > 0.01F) {
-         ColorRGBA acc1 = theme.getColor().withAlpha((testX ? 44.0F : 52.0F) * enabled * a);
-         ColorRGBA acc2 = theme.getSecondColor().withAlpha((testX ? 26.0F : 14.0F) * enabled * a);
-         DrawUtil.drawRoundedRect(m, rx, ry, rw, 15.0F, BorderRadius.all(testX ? 1.0F : 3.0F), Gradient.of(acc1, acc1, acc2, acc2));
-      }
-      if (testX && enabled > 0.2F) {
          DrawUtil.drawRoundedRect(m, rx + 1.0F, ry + 3.0F, 1.5F, 9.0F, BorderRadius.all(0.75F), theme.getColor().withAlpha(170.0F * enabled * a));
       }
 
@@ -1073,15 +987,13 @@ public class RockMenuScreen extends MenuScreen {
             }
          }
 
-         ctx.drawText(Fonts.MEDIUM.getFont(6.5F), value, boxX + boxW - 4.0F - vw, cy + 7.0F, theme.getColor().mix(new ColorRGBA(255, 255, 255), 0.35F).withAlpha(255.0F * a));
-         float anim = this.smooth("num_" + System.identityHashCode(num), pct);
-         DrawUtil.drawRoundedRect(m, trackX, cy + 19.0F, trackW, 3.0F, BorderRadius.all(1.5F), new ColorRGBA(255, 255, 255, 22.0F * a));
-         ColorRGBA c1 = theme.getColor().withAlpha(255.0F * a);
-         ColorRGBA c2 = theme.getSecondColor().withAlpha(255.0F * a);
-         DrawUtil.drawRoundedRect(m, trackX, cy + 19.0F, Math.max(3.0F, trackW * anim), 3.0F, BorderRadius.all(1.5F), Gradient.of(c2, c2, c1, c1));
-         float kx = trackX + trackW * anim;
-         DrawUtil.drawShadow(m, kx - 3.5F, cy + 17.0F, 7.0F, 7.0F, 6.0F, BorderRadius.all(3.5F), theme.getColor().withAlpha(90.0F * a));
-         DrawUtil.drawRoundedRect(m, kx - 3.5F, cy + 17.0F, 7.0F, 7.0F, BorderRadius.all(3.5F), new ColorRGBA(255, 255, 255, 255.0F * a));
+          ctx.drawText(Fonts.MEDIUM.getFont(6.5F), value, boxX + boxW - 4.0F - vw, cy + 7.0F, theme.getColor().mix(new ColorRGBA(255, 255, 255), 0.35F).withAlpha(255.0F * a));
+          float anim = this.smooth("num_" + System.identityHashCode(num), pct);
+          DrawUtil.drawRoundedRect(m, trackX, cy + 19.0F, trackW, 3.0F, BorderRadius.all(1.5F), new ColorRGBA(255, 255, 255, 22.0F * a));
+          DrawUtil.drawRoundedRect(m, trackX, cy + 19.0F, Math.max(3.0F, trackW * anim), 3.0F,
+                BorderRadius.all(1.5F), theme.getColor().withAlpha(225.0F * a));
+          float kx = trackX + trackW * anim;
+          DrawUtil.drawRoundedRect(m, kx - 3.5F, cy + 17.0F, 7.0F, 7.0F, BorderRadius.all(3.5F), new ColorRGBA(255, 255, 255, 255.0F * a));
          this.hits.add(new Hit(cx, cy + 13.0F, cw, 14.0F, () -> {
             this.drag = num;
             this.dragX = trackX;
@@ -1194,23 +1106,22 @@ public class RockMenuScreen extends MenuScreen {
 
    private void chip(CustomDrawContext ctx, MatrixStack m, Theme theme, float a, float chx, float chy, float w, String name, float sel, float top, float bottom) {
       float hover = this.hover("chip_" + name + "_" + (int)chx + "_" + (int)chy, this.mouseY >= top && this.mouseY <= bottom && GuiUtil.isHovered(chx, chy, w, 11.0, this.mouseX, this.mouseY));
-       ColorRGBA bg = new ColorRGBA(255, 255, 255, (this.testX() ? 16.0F : 12.0F) * hover * a).mix(theme.getColor().withAlpha((this.testX() ? 215.0F : 190.0F) * a), sel);
-       DrawUtil.drawRoundedRect(m, chx, chy, w, 11.0F, BorderRadius.all(this.testX() ? 1.0F : 3.5F), bg);
-       if (this.testX() && sel > 0.05F) {
-          DrawUtil.drawRoundedBorder(m, chx, chy, w, 11.0F, 0.5F, BorderRadius.all(5.0F), theme.getSecondColor().withAlpha(70.0F * sel * a));
-       }
+      ColorRGBA bg = new ColorRGBA(255, 255, 255, 9.0F * hover * a)
+            .mix(new ColorRGBA(38, 43, 51, 235.0F * a), sel);
+      DrawUtil.drawRoundedRect(m, chx, chy, w, 11.0F, BorderRadius.all(3.5F), bg);
+      if (sel > 0.05F) {
+         DrawUtil.drawRoundedRect(m, chx + 2.0F, chy + 2.5F, 1.0F, 6.0F,
+               BorderRadius.all(0.5F), theme.getColor().withAlpha(210.0F * sel * a));
+      }
       ctx.drawText(Fonts.REGULAR.getFont(6.0F), name, chx + 4.5F, chy + 3.25F, new ColorRGBA(210, 210, 220).mix(new ColorRGBA(255, 255, 255), sel).withAlpha((0.7F + 0.3F * Math.max(sel, hover)) * 255.0F * a));
    }
 
    private void toggle(MatrixStack m, Theme theme, float a, float tx, float ty, float on) {
-      ColorRGBA off = new ColorRGBA(255, 255, 255, 30.0F * a);
-      ColorRGBA c1 = theme.getColor().withAlpha(255.0F * a);
-      ColorRGBA c2 = theme.getSecondColor().withAlpha(255.0F * a);
-      DrawUtil.drawRoundedRect(m, tx, ty, 18.0F, 9.0F, BorderRadius.all(4.5F), off);
-      if (on > 0.01F) {
-         DrawUtil.drawRoundedRect(m, tx, ty, 18.0F, 9.0F, BorderRadius.all(4.5F), Gradient.of(c1.mulAlpha(on), c1.mulAlpha(on), c2.mulAlpha(on), c2.mulAlpha(on)));
-      }
-
+      ColorRGBA track = new ColorRGBA(38, 43, 51, 255.0F * a)
+            .mix(theme.getColor().withAlpha(225.0F * a), on);
+      DrawUtil.drawRoundedRect(m, tx, ty, 18.0F, 9.0F, BorderRadius.all(4.5F), track);
+      DrawUtil.drawRoundedBorder(m, tx, ty, 18.0F, 9.0F, -0.5F,
+            BorderRadius.all(4.5F), new ColorRGBA(112, 122, 138, 74.0F * a));
       float kx = tx + 1.5F + 9.0F * on;
       DrawUtil.drawRoundedRect(m, kx, ty + 1.5F, 6.0F, 6.0F, BorderRadius.all(3.0F), new ColorRGBA(255, 255, 255, (190.0F + 65.0F * on) * a));
    }

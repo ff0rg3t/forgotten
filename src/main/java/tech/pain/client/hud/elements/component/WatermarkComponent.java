@@ -45,16 +45,16 @@ public class WatermarkComponent extends DraggableHudElement {
       DrawUtil.drawTexture(ctx.getMatrices(), tech.pain.Pain.id("textures/badge/forgotten_logo.png"), x + 3.25F, y + 3.25F, 7.0F, 7.0F, theme.getColor());
       ctx.drawText(Fonts.LOGO.getFont(7.25F), name, x + 12.75F, y + 3.25F, HudStyle.title(new ColorRGBA(255, 255, 255, 255)));
       x += 12.75F + nameW + 8.0F;
-      DrawUtil.drawRoundedRect(ctx.getMatrices(), x + 4.0F, y + 5.25F, 2.0F, 2.0F, BorderRadius.all(0.5F), theme.getColor());
-      ctx.drawText(Fonts.ICONS2.getFont(6.0F), "\uf007", x + 10.0F, y + 3.75F, theme.getColor());
+       DrawUtil.drawRoundedRect(ctx.getMatrices(), x + 4.0F, y + 5.25F, 2.0F, 2.0F, BorderRadius.all(0.5F), new ColorRGBA(120, 128, 140));
+       ctx.drawText(Fonts.ICONS2.getFont(6.0F), "\uf007", x + 10.0F, y + 3.75F, new ColorRGBA(165, 170, 180));
       ctx.drawText(Fonts.REGULAR.getFont(7.25F), NameProtect.INSTANCE.isEnabled() ? NameProtect.getCustomName() : mc.player.getNameForScoreboard(), x + 18.0F, y + 3.25F, new ColorRGBA(255, 255, 255, 255));
       x += Fonts.REGULAR.getWidth(NameProtect.INSTANCE.isEnabled() ? NameProtect.getCustomName() : mc.player.getNameForScoreboard(), 7.75F) + 14.0F;
-      DrawUtil.drawRoundedRect(ctx.getMatrices(), x + 6.0F, y + 5.25F, 2.0F, 2.0F, BorderRadius.all(0.5F), theme.getColor());
-      ctx.drawText(Fonts.ICONS2.getFont(6.0F), "\uf1eb", x + 12.0F, y + 3.65F, theme.getColor());
+       DrawUtil.drawRoundedRect(ctx.getMatrices(), x + 6.0F, y + 5.25F, 2.0F, 2.0F, BorderRadius.all(0.5F), new ColorRGBA(120, 128, 140));
+       ctx.drawText(Fonts.ICONS2.getFont(6.0F), "\uf1eb", x + 12.0F, y + 3.65F, new ColorRGBA(165, 170, 180));
       ctx.drawText(Fonts.REGULAR.getFont(7.25F), list != null ? list.getLatency() + "ms" : "0ms", x + 21.5F, y + 3.25F, new ColorRGBA(255, 255, 255, 255));
       x += Fonts.REGULAR.getWidth(list != null ? list.getLatency() + "ms" : "0ms", 7.25F) + 21.0F;
-      DrawUtil.drawRoundedRect(ctx.getMatrices(), x + 4.5F, y + 5.25F, 2.0F, 2.0F, BorderRadius.all(0.5F), theme.getColor());
-      ctx.drawText(Fonts.ICONS2.getFont(6.0F), "\uf624", x + 11.0F, y + 3.95F, theme.getColor());
+       DrawUtil.drawRoundedRect(ctx.getMatrices(), x + 4.5F, y + 5.25F, 2.0F, 2.0F, BorderRadius.all(0.5F), new ColorRGBA(120, 128, 140));
+       ctx.drawText(Fonts.ICONS2.getFont(6.0F), "\uf624", x + 11.0F, y + 3.95F, new ColorRGBA(165, 170, 180));
       ctx.drawText(Fonts.REGULAR.getFont(7.25F), fps, x + 19.0F, y + 3.25F, new ColorRGBA(255, 255, 255, 255));
       float x2 = this.getX();
       float y2 = this.getY() + 15.0F;
@@ -64,15 +64,15 @@ public class WatermarkComponent extends DraggableHudElement {
       String var10002 = String.format("%.1f", Pain.getInstance().getServerHandler().getTPS());
       float width2 = var10000 + var10001.getWidth(var10002.replace(",", ".") + "tps", 7.25F);
       HudStyle.panel(ctx.getMatrices(), x2 - 0.5F, y2 - 1.5F, width2, 14.25F, 5.0F, BorderRadius.all(3.0F), new ColorRGBA(80, 80, 80, 255));
-      ctx.drawText(Fonts.ICONS2.getFont(6.0F), "\uf0ac", x2 + 3.0F, y2 + 4.0F, theme.getColor());
+       ctx.drawText(Fonts.ICONS2.getFont(6.0F), "\uf0ac", x2 + 3.0F, y2 + 4.0F, new ColorRGBA(165, 170, 180));
       ctx.drawText(Fonts.REGULAR.getFont(7.25F), mc.getCurrentServerEntry() != null && mc.getCurrentServerEntry().address != null ? mc.getCurrentServerEntry().address : "Неизвестно", x2 + 11.5F, y2 + 3.5F, new ColorRGBA(255, 255, 255, 255));
       x2 += Fonts.REGULAR.getWidth(mc.getCurrentServerEntry() != null && mc.getCurrentServerEntry().address != null ? mc.getCurrentServerEntry().address : "Неизвестно", 7.25F) + 13.0F;
-      DrawUtil.drawRoundedRect(ctx.getMatrices(), x2 + 4.0F, y2 + 5.25F, 2.0F, 2.0F, BorderRadius.all(0.5F), theme.getColor());
-      ctx.drawText(Fonts.ICONS2.getFont(6.0F), "\uf017", x2 + 10.0F, y2 + 3.85F, theme.getColor());
+       DrawUtil.drawRoundedRect(ctx.getMatrices(), x2 + 4.0F, y2 + 5.25F, 2.0F, 2.0F, BorderRadius.all(0.5F), new ColorRGBA(120, 128, 140));
+       ctx.drawText(Fonts.ICONS2.getFont(6.0F), "\uf017", x2 + 10.0F, y2 + 3.85F, new ColorRGBA(165, 170, 180));
       ctx.drawText(Fonts.REGULAR.getFont(7.25F), time, x2 + 18.5F, y2 + 3.25F, new ColorRGBA(255, 255, 255, 255));
       x2 += Fonts.REGULAR.getWidth(time, 7.25F) + 17.0F;
-      DrawUtil.drawRoundedRect(ctx.getMatrices(), x2 + 5.0F, y2 + 5.25F, 2.0F, 2.0F, BorderRadius.all(0.5F), theme.getColor());
-      ctx.drawText(Fonts.ICONS2.getFont(6.0F), "\uf68f", x2 + 11.5F, y2 + 3.5F, theme.getColor());
+       DrawUtil.drawRoundedRect(ctx.getMatrices(), x2 + 5.0F, y2 + 5.25F, 2.0F, 2.0F, BorderRadius.all(0.5F), new ColorRGBA(120, 128, 140));
+       ctx.drawText(Fonts.ICONS2.getFont(6.0F), "\uf68f", x2 + 11.5F, y2 + 3.5F, new ColorRGBA(165, 170, 180));
       ctx.drawText(Fonts.REGULAR.getFont(7.25F), String.format("%.1f", Pain.getInstance().getServerHandler().getTPS()).replace(",", ".") + "tps", x2 + 19.0F, y2 + 3.25F, new ColorRGBA(255, 255, 255, 255));
       this.width = width;
       this.height = 29.0F;
@@ -143,8 +143,6 @@ public class WatermarkComponent extends DraggableHudElement {
    // --- Dynamic Island
    private float islandW = 80.0F;
    private float islandH = 17.0F;
-   private float islandVW;
-   private float islandVH;
    private float islandMusic;
    private String islandLine = "";
    private String islandPrev = "";
@@ -183,11 +181,9 @@ public class WatermarkComponent extends DraggableHudElement {
       float subW = sub == null ? 0.0F : Math.min(maxText, Fonts.REGULAR.getWidth(sub, 6.5F));
       float targetW = lyricMode ? Math.max(70.0F, 10.0F + 12.0F + 5.0F + Math.max(lineW, subW) + 12.0F) : idleW;
       float targetH = lyricMode ? (sub != null ? 29.0F : 20.0F) : idleH;
-      // пружинка: остров слегка «перелетает» нужный размер и возвращается
-      this.islandVW += ((targetW - this.islandW) * 170.0F - this.islandVW * 19.0F) * dt;
-      this.islandVH += ((targetH - this.islandH) * 170.0F - this.islandVH * 19.0F) * dt;
-      this.islandW += this.islandVW * dt;
-      this.islandH += this.islandVH * dt;
+       float resize = 1.0F - (float)Math.exp(-dt * 10.0F);
+       this.islandW += (targetW - this.islandW) * resize;
+       this.islandH += (targetH - this.islandH) * resize;
       float w = Math.max(30.0F, this.islandW);
       float h = Math.max(12.0F, this.islandH);
       // остров растёт в стороны от центра элемента, а сам элемент остаётся размером с «покой»
@@ -195,22 +191,19 @@ public class WatermarkComponent extends DraggableHudElement {
       float x = cx - w / 2.0F;
       float y = this.getY();
       BorderRadius radius = BorderRadius.all(Math.min(h / 2.0F, 10.0F));
-      DrawUtil.drawShadow(m, x, y, w, h, 12.0F, radius, new ColorRGBA(0, 0, 0, 120));
-      DrawUtil.drawRoundedRect(m, x, y, w, h, radius, new ColorRGBA(0, 0, 0, 245));
+       DrawUtil.drawRoundedRect(m, x, y, w, h, radius, new ColorRGBA(0, 0, 0, 245));
       DrawUtil.drawRoundedBorder(m, x, y, w, h, -0.5F, radius, new ColorRGBA(255, 255, 255, 22));
       float idleA = 1.0F - this.islandMusic;
       float musicA = this.islandMusic;
-      ColorRGBA c1 = theme.getColor();
-      ColorRGBA c2 = theme.getSecondColor();
+       ColorRGBA c1 = theme.getColor();
       if (idleA > 0.03F) {
          float ix = cx - idleW / 2.0F + 9.0F;
          float ty = y + h / 2.0F;
-         DrawUtil.drawTexture(m, tech.pain.Pain.id("textures/badge/forgotten_logo.png"), ix, ty - 4.5F, 8.0F, 8.0F, tech.pain.utility.render.display.base.Gradient.of(c1.withAlpha(255.0F * idleA), c2.withAlpha(255.0F * idleA), c1.withAlpha(255.0F * idleA), c2.withAlpha(255.0F * idleA)));
+          DrawUtil.drawTexture(m, tech.pain.Pain.id("textures/badge/forgotten_logo.png"), ix, ty - 4.5F, 8.0F, 8.0F, c1.withAlpha(255.0F * idleA));
          ix += 12.0F;
          ctx.drawText(Fonts.LOGO.getFont(7.5F), "forgotten", ix, ty - 3.5F, new ColorRGBA(255, 255, 255, 255.0F * idleA));
          ix += nameW + 7.0F;
-         // зелёная точка-индикатор, как у активности на айфоне
-         DrawUtil.drawRoundedRect(m, ix, ty - 1.5F, 3.0F, 3.0F, BorderRadius.all(1.5F), new ColorRGBA(60, 220, 110, 255.0F * idleA));
+          DrawUtil.drawRoundedRect(m, ix, ty - 1.5F, 3.0F, 3.0F, BorderRadius.all(1.5F), new ColorRGBA(120, 128, 140, 255.0F * idleA));
          ix += 7.0F;
          ctx.drawText(Fonts.REGULAR.getFont(7.0F), fps, ix, ty - 3.25F, new ColorRGBA(215, 215, 222, 235.0F * idleA));
       }
@@ -220,7 +213,7 @@ public class WatermarkComponent extends DraggableHudElement {
 
          for (int i = 0; i < 3; ++i) {
             float bar = 2.0F + 5.0F * (0.5F + 0.5F * (float)Math.sin((double)now / 140.0 + (double)i * 1.9));
-            DrawUtil.drawRoundedRect(m, left + (float)i * 3.2F, y + h / 2.0F + 3.5F - bar, 2.0F, bar, BorderRadius.all(1.0F), c1.mix(c2, (float)i / 2.0F).withAlpha(255.0F * musicA));
+             DrawUtil.drawRoundedRect(m, left + (float)i * 3.2F, y + h / 2.0F + 3.5F - bar, 2.0F, bar, BorderRadius.all(1.0F), c1.withAlpha(255.0F * musicA));
          }
 
          float tx = left + 16.0F;
