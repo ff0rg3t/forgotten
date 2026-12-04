@@ -42,7 +42,7 @@ public enum Pain implements ClientModInitializer {
     private tech.pain.client.screens.menu.tabs.TabsMenuScreen tabsMenuScreen;
     private tech.pain.client.screens.menu.tabs.NewTabsMenuScreen newTabsMenuScreen;
     private tech.pain.client.screens.menu.qwen.QwenTestMenuScreen qwenTestMenuScreen;
-    private tech.pain.client.screens.menu.opus.TestedOpusMenuScreen spaceMenuScreen;
+    private tech.pain.client.screens.menu.space.SpaceMenuScreen spaceMenuScreen;
    private ScriptManager scriptManager;
    private ServerHandler serverHandler;
    private FriendManager friendManager;
@@ -170,7 +170,7 @@ public enum Pain implements ClientModInitializer {
 
        if (style.is("Space")) {
           if (this.spaceMenuScreen == null) {
-             this.spaceMenuScreen = new tech.pain.client.screens.menu.opus.TestedOpusMenuScreen();
+             this.spaceMenuScreen = new tech.pain.client.screens.menu.space.SpaceMenuScreen();
           }
 
           return this.spaceMenuScreen;
