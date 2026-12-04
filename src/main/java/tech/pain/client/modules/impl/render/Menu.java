@@ -8,11 +8,11 @@ import tech.pain.client.modules.api.ModuleAnnotation;
 @ModuleAnnotation(
    name = "ClickGUI",
    category = Category.RENDER,
-      description = "Клик-гуи: бинд и стиль (New Tabs / Cool / Test / TestX / Tabs / Aurora Tabs / Test Tabs / Liquid Tabs / Liquid Glass / Classic / Maximized / Dark Alpha / Qwen Test / Space)"
+      description = "Клик-гуи: бинд и стиль (New Tabs / Cool / Test / TestX / Tabs / Aurora Tabs / Test Tabs / Liquid Tabs / Liquid Glass / Classic / Maximized / Dark Alpha / Qwen Test / Space / Space 2)"
 )
 public final class Menu extends Module {
    public static final Menu INSTANCE = new Menu();
-   public final tech.pain.client.modules.api.setting.impl.ModeSetting style = new tech.pain.client.modules.api.setting.impl.ModeSetting("Стиль", "New Tabs", "Cool", "Test", "TestX", "Tabs", "Aurora Tabs", "Test Tabs", "Liquid Tabs", "Liquid Glass", "Classic", "Maximized", "Dark Alpha", "Qwen Test", "Space");
+   public final tech.pain.client.modules.api.setting.impl.ModeSetting style = new tech.pain.client.modules.api.setting.impl.ModeSetting("Стиль", "New Tabs", "Cool", "Test", "TestX", "Tabs", "Aurora Tabs", "Test Tabs", "Liquid Tabs", "Liquid Glass", "Classic", "Maximized", "Dark Alpha", "Qwen Test", "Space", "Space 2");
 
    private Menu() {
       this.setKeyCode(344);
@@ -34,6 +34,9 @@ public final class Menu extends Module {
              super.onEnable();
           } else if (mc.currentScreen instanceof tech.pain.client.screens.menu.opus.TestedOpusMenuScreen space && mc.currentScreen == Pain.getInstance().getMenuScreen()) {
              space.reopen();
+             super.onEnable();
+          } else if (mc.currentScreen instanceof tech.pain.client.screens.menu.space.SpaceMenuScreen space2 && mc.currentScreen == Pain.getInstance().getMenuScreen()) {
+             space2.reopen();
              super.onEnable();
           } else if (mc.currentScreen != Pain.getInstance().getMenuScreen()) {
             mc.setScreen(Pain.getInstance().getMenuScreen());
