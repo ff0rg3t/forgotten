@@ -14,7 +14,6 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.util.math.Vector2f;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec2f;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 import tech.pain.Pain;
@@ -37,17 +36,15 @@ import tech.pain.utility.game.player.PlayerInventoryComponent;
 import tech.pain.utility.render.display.Keyboard;
 import tech.pain.utility.render.display.base.BorderRadius;
 import tech.pain.utility.render.display.base.CustomDrawContext;
-import tech.pain.utility.render.display.base.Gradient;
 import tech.pain.utility.render.display.base.GuiUtil;
 import tech.pain.utility.render.display.base.color.ColorRGBA;
 import tech.pain.utility.render.display.shader.DrawUtil;
 
 /**
- * Клик-гуи «Tested Opus» — космос.
+ * Клик-гуи «Space» — тёмная приборная панель со спокойным звёздным фоном.
  *
- * Фон: живое звёздное небо с параллаксом за мышью, туманности, падающие звёзды и «прыжок в гиперпространство»
- * при открытии. Окно одно, по центру, его можно таскать за верхнюю панель:
- *  - слева «планеты» — категории, у выбранной крутится спутник;
+ * Окно одно, по центру, его можно таскать за верхнюю панель:
+ *  - слева категории с индикатором выбора;
  *  - в центре карточки модулей: ЛКМ — вкл/выкл, ПКМ — открыть настройки, СКМ — бинд;
  *  - справа «орбита» выбранного модуля — все его настройки;
  *  - сверху поиск по всем модулям (можно просто начать печатать).
@@ -62,13 +59,13 @@ public class TestedOpusMenuScreen extends MenuScreen {
    private static final float CARD_GAP = 4.0F;
    private static final float CAT_H = 20.0F;
 
-   // палитра космоса
-   private static final ColorRGBA VIOLET = new ColorRGBA(132, 94, 255);
-   private static final ColorRGBA CYAN = new ColorRGBA(72, 214, 255);
-   private static final ColorRGBA PINK = new ColorRGBA(255, 92, 196);
-   private static final ColorRGBA TEXT = new ColorRGBA(236, 238, 255);
-   private static final ColorRGBA DIM = new ColorRGBA(138, 144, 184);
-   private static final ColorRGBA DEEP = new ColorRGBA(9, 10, 28);
+   // Тихая приборная палитра: один акцент, остальное — нейтральные ступени.
+   private static final ColorRGBA ACCENT = new ColorRGBA(116, 204, 220);
+   private static final ColorRGBA TEXT = new ColorRGBA(229, 235, 238);
+   private static final ColorRGBA DIM = new ColorRGBA(139, 153, 161);
+   private static final ColorRGBA DEEP = new ColorRGBA(8, 12, 16);
+   private static final ColorRGBA SURFACE = new ColorRGBA(15, 20, 25);
+   private static final ColorRGBA RAISED = new ColorRGBA(21, 28, 34);
 
    private static final int STAR_COUNT = 150;
    private static final float[][] STARS = new float[STAR_COUNT][];
@@ -76,10 +73,10 @@ public class TestedOpusMenuScreen extends MenuScreen {
    static {
       Random random = new Random(0x0B05L);
       for (int i = 0; i < STAR_COUNT; ++i) {
-         // x, y (0..1), размер, фаза мерцания, скорость мерцания, глубина (для параллакса), оттенок
+         // Координаты, размер и постоянная яркость.
          STARS[i] = new float[]{
             random.nextFloat(), random.nextFloat(), 0.5F + random.nextFloat() * random.nextFloat() * 1.8F,
-            random.nextFloat() * 6.2831855F, 0.6F + random.nextFloat() * 2.2F, 0.2F + random.nextFloat() * 0.8F, random.nextFloat()
+            random.nextFloat()
          };
       }
    }
@@ -173,18 +170,6 @@ public class TestedOpusMenuScreen extends MenuScreen {
       return c.withAlpha(MathHelper.clamp(alpha, 0.0F, 255.0F));
    }
 
-   /** Цвет «планеты» категории. */
-   private static ColorRGBA planetColor(Category cat) {
-      return switch (cat) {
-         case COMBAT -> new ColorRGBA(255, 98, 120);
-         case MOVEMENT -> new ColorRGBA(72, 214, 255);
-         case PLAYER -> new ColorRGBA(120, 255, 190);
-         case RENDER -> new ColorRGBA(160, 110, 255);
-         case MISC -> new ColorRGBA(255, 196, 92);
-          default -> new ColorRGBA(200, 200, 230);
-      };
-   }
-
    private void draw(CustomDrawContext ctx) {
       MatrixStack m = ctx.getMatrices();
       Vector2f mouse = GuiUtil.getMouse(SCALE);
@@ -198,10 +183,9 @@ public class TestedOpusMenuScreen extends MenuScreen {
 
       float sw = (float)mc.getWindow().getScaledWidth();
       float sh = (float)mc.getWindow().getScaledHeight();
-      float time = (float)(System.currentTimeMillis() % 3600000L) / 1000.0F;
       float open = MathHelper.clamp((float)(System.currentTimeMillis() - this.openedAt) / 420.0F, 0.0F, 1.0F);
       float ease = 1.0F - (1.0F - open) * (1.0F - open) * (1.0F - open);
-      this.drawSpace(m, sw, sh, time, ease);
+      this.drawSpace(m, sw, sh, ease);
       float w = Math.min(500.0F, sw - 16.0F);
       float h = Math.min(290.0F, sh - 24.0F);
       if (Float.isNaN(winX)) {
@@ -218,125 +202,56 @@ public class TestedOpusMenuScreen extends MenuScreen {
       winY = MathHelper.clamp(winY, 0.0F, Math.max(0.0F, sh - h));
       float x = winX;
       float y = winY + (1.0F - ease) * 12.0F;
-      this.drawWindow(ctx, m, x, y, w, h, time, ease);
+      this.drawWindow(ctx, m, x, y, w, h, ease);
    }
 
    // ───────────────────────────── космос на фоне ─────────────────────────────
 
-   private void drawSpace(MatrixStack m, float sw, float sh, float time, float a) {
-      DrawUtil.drawBlur(m, 0.0F, 0.0F, sw, sh, 5.0F * a, BorderRadius.ZERO, new ColorRGBA(255, 255, 255, 255.0F * a));
-      ColorRGBA top = new ColorRGBA(4, 5, 18, 205.0F * a);
-      ColorRGBA bottom = new ColorRGBA(16, 7, 34, 215.0F * a);
-      DrawUtil.drawRoundedRect(m, 0.0F, 0.0F, sw, sh, BorderRadius.ZERO, Gradient.of(top, bottom, top.mix(bottom, 0.4F), bottom));
-      // туманности медленно дрейфуют
-      this.nebula(m, sw * 0.22F + MathHelper.sin(time * 0.11F) * 30.0F, sh * 0.3F + MathHelper.cos(time * 0.09F) * 20.0F, 260.0F, 170.0F, col(VIOLET, 46.0F * a));
-      this.nebula(m, sw * 0.78F + MathHelper.cos(time * 0.08F) * 34.0F, sh * 0.68F + MathHelper.sin(time * 0.1F) * 22.0F, 280.0F, 180.0F, col(CYAN, 30.0F * a));
-      this.nebula(m, sw * 0.6F + MathHelper.sin(time * 0.06F) * 40.0F, sh * 0.15F, 200.0F, 120.0F, col(PINK, 24.0F * a));
-      float px = (this.mouseX / Math.max(1.0F, sw) - 0.5F) * 18.0F;
-      float py = (this.mouseY / Math.max(1.0F, sh) - 0.5F) * 12.0F;
-      float cx = sw / 2.0F;
-      float cy = sh / 2.0F;
-      float warp = 1.0F - a;
-
+   private void drawSpace(MatrixStack m, float sw, float sh, float a) {
+      DrawUtil.drawRoundedRect(m, 0.0F, 0.0F, sw, sh, BorderRadius.ZERO, col(new ColorRGBA(7, 10, 14), 255.0F * a));
       for (float[] s : STARS) {
-         float sx = s[0] * sw - px * s[5];
-         float sy = s[1] * sh - py * s[5];
-         float twinkle = 0.55F + 0.45F * MathHelper.sin(time * s[4] + s[3]);
-         ColorRGBA tint = new ColorRGBA(255, 255, 255).mix(s[6] > 0.5F ? CYAN : PINK, 0.25F * s[6]);
-         float alpha = (90.0F + 165.0F * twinkle) * a;
-         if (warp > 0.02F) {
-            // прыжок в гиперпространство: звёзды вытягиваются в лучи от центра
-            float dx = sx - cx;
-            float dy = sy - cy;
-            DrawUtil.drawLine(m, new Vec2f(sx, sy), new Vec2f(sx - dx * warp * 0.35F, sy - dy * warp * 0.35F), col(tint, 200.0F * warp));
-         }
-
+         float sx = s[0] * sw;
+         float sy = s[1] * sh;
+         float brightness = 0.45F + 0.5F * s[3];
+         ColorRGBA tint = new ColorRGBA(214, 227, 231);
+         float alpha = (70.0F + 125.0F * brightness) * a;
          float size = s[2];
-         if (size > 1.5F) {
-            DrawUtil.drawShadow(m, sx - size, sy - size, size * 2.0F, size * 2.0F, 6.0F, BorderRadius.all(size), col(tint, alpha * 0.35F));
-         }
-
          DrawUtil.drawRoundedRect(m, sx - size / 2.0F, sy - size / 2.0F, size, size, BorderRadius.all(size / 2.0F), col(tint, alpha));
       }
-
-      this.shootingStar(m, sw, sh, time, a, 0);
-      this.shootingStar(m, sw, sh, time + 2.3F, a, 1);
-   }
-
-   private void nebula(MatrixStack m, float cx, float cy, float w, float h, ColorRGBA color) {
-      DrawUtil.drawShadow(m, cx - w / 2.0F, cy - h / 2.0F, w, h, 90.0F, BorderRadius.all(Math.min(w, h) / 2.0F), color);
-   }
-
-   private void shootingStar(MatrixStack m, float sw, float sh, float time, float a, int seed) {
-      float period = 5.5F;
-      int bucket = (int)(time / period);
-      float local = (time - (float)bucket * period) / 1.1F;
-      if (local > 1.0F) {
-         return;
-      }
-
-      Random r = new Random((long)bucket * 31L + (long)seed * 7919L);
-      float sx = sw * (0.35F + r.nextFloat() * 0.65F);
-      float sy = sh * r.nextFloat() * 0.45F;
-      float len = 90.0F + r.nextFloat() * 70.0F;
-      float dx = -0.88F;
-      float dy = 0.47F;
-      float headX = sx + dx * len * local * 2.2F;
-      float headY = sy + dy * len * local * 2.2F;
-      float fade = MathHelper.sin(local * (float)Math.PI) * a;
-      int seg = 12;
-
-      for (int i = 0; i < seg; ++i) {
-         float t0 = (float)i / (float)seg;
-         float t1 = (float)(i + 1) / (float)seg;
-         Vec2f p0 = new Vec2f(headX - dx * len * 0.5F * t0, headY - dy * len * 0.5F * t0);
-         Vec2f p1 = new Vec2f(headX - dx * len * 0.5F * t1, headY - dy * len * 0.5F * t1);
-         DrawUtil.drawLine(m, p0, p1, new ColorRGBA(255, 255, 255).mix(CYAN, t0).withAlpha(230.0F * fade * (1.0F - t0)));
-      }
-
-      DrawUtil.drawShadow(m, headX - 3.0F, headY - 3.0F, 6.0F, 6.0F, 8.0F, BorderRadius.all(3.0F), col(CYAN, 200.0F * fade));
-      DrawUtil.drawRoundedRect(m, headX - 1.2F, headY - 1.2F, 2.4F, 2.4F, BorderRadius.all(1.2F), col(new ColorRGBA(255, 255, 255), 255.0F * fade));
    }
 
    // ───────────────────────────── окно ─────────────────────────────
 
-   private void drawWindow(CustomDrawContext ctx, MatrixStack m, float x, float y, float w, float h, float time, float a) {
+   private void drawWindow(CustomDrawContext ctx, MatrixStack m, float x, float y, float w, float h, float a) {
       BorderRadius radius = BorderRadius.all(8.0F);
-      float pulse = 0.5F + 0.5F * MathHelper.sin(time * 1.4F);
-      DrawUtil.drawShadow(m, x - 4.0F, y - 2.0F, w + 8.0F, h + 8.0F, 40.0F, radius, col(VIOLET, (50.0F + 25.0F * pulse) * a));
-      DrawUtil.drawShadow(m, x, y + 4.0F, w, h, 18.0F, radius, new ColorRGBA(0, 0, 0, 150.0F * a));
-      DrawUtil.drawBlur(m, x, y, w, h, 16.0F, radius, new ColorRGBA(255, 255, 255, 255.0F * a));
-      ColorRGBA tl = new ColorRGBA(14, 14, 40, 225.0F * a);
-      ColorRGBA br = new ColorRGBA(8, 9, 26, 235.0F * a);
-      DrawUtil.drawRoundedRect(m, x, y, w, h, radius, Gradient.of(tl, br, tl.mix(br, 0.5F), br));
+      DrawUtil.drawShadow(m, x, y + 4.0F, w, h, 16.0F, radius, new ColorRGBA(0, 0, 0, 135.0F * a));
+      DrawUtil.drawRoundedRect(m, x, y, w, h, radius, col(SURFACE, 250.0F * a));
       // сайдбар
-      DrawUtil.drawRoundedRect(m, x, y, SIDEBAR_W, h, BorderRadius.left(8.0F, 8.0F), new ColorRGBA(5, 6, 20, 150.0F * a));
-      DrawUtil.drawRect(m, x + SIDEBAR_W, y + 8.0F, 0.6F, h - 16.0F, new ColorRGBA(255, 255, 255, 14.0F * a));
+      DrawUtil.drawRoundedRect(m, x, y, SIDEBAR_W, h, BorderRadius.left(8.0F, 8.0F), col(new ColorRGBA(11, 15, 19), 245.0F * a));
+      DrawUtil.drawRect(m, x + SIDEBAR_W, y + 8.0F, 0.6F, h - 16.0F, new ColorRGBA(160, 178, 184, 28.0F * a));
       // орбита (настройки)
       float orbitX = x + w - ORBIT_W;
-      DrawUtil.drawRoundedRect(m, orbitX, y, ORBIT_W, h, BorderRadius.right(8.0F, 8.0F), new ColorRGBA(5, 6, 20, 110.0F * a));
-      DrawUtil.drawRect(m, orbitX, y + 8.0F, 0.6F, h - 16.0F, new ColorRGBA(255, 255, 255, 14.0F * a));
-      // переливающаяся рамка
-      DrawUtil.drawRoundedBorder(m, x, y, w, h, -0.6F, radius, col(VIOLET.mix(CYAN, pulse), 110.0F * a));
+      DrawUtil.drawRoundedRect(m, orbitX, y, ORBIT_W, h, BorderRadius.right(8.0F, 8.0F), col(new ColorRGBA(11, 15, 19), 245.0F * a));
+      DrawUtil.drawRect(m, orbitX, y + 8.0F, 0.6F, h - 16.0F, new ColorRGBA(160, 178, 184, 28.0F * a));
+      DrawUtil.drawRoundedBorder(m, x, y, w, h, -0.6F, radius, new ColorRGBA(150, 174, 182, 72.0F * a));
       this.hits.add(new Hit(x, y, w, h, null, null, null));
-      this.drawSidebar(ctx, m, x, y, h, time, a);
+      this.drawSidebar(ctx, m, x, y, h, a);
       float contentX = x + SIDEBAR_W;
       float contentW = w - SIDEBAR_W - ORBIT_W;
       this.drawTopBar(ctx, m, contentX, y, contentW, a);
-      this.drawModules(ctx, m, contentX, y + TOP_H, contentW, h - TOP_H - FOOT_H, time, a);
+      this.drawModules(ctx, m, contentX, y + TOP_H, contentW, h - TOP_H - FOOT_H, a);
       this.drawFooter(ctx, m, contentX, y + h - FOOT_H, contentW, a);
-      this.drawOrbit(ctx, m, orbitX, y, ORBIT_W, h, time, a);
+      this.drawOrbit(ctx, m, orbitX, y, ORBIT_W, h, a);
    }
 
-   private void drawSidebar(CustomDrawContext ctx, MatrixStack m, float x, float y, float h, float time, float a) {
-      // логотип: планета с кольцом
+   private void drawSidebar(CustomDrawContext ctx, MatrixStack m, float x, float y, float h, float a) {
+      // Логотип: плоская точка и тонкое кольцо.
       float px = x + 18.0F;
       float py = y + 17.0F;
-      DrawUtil.drawShadow(m, px - 7.0F, py - 7.0F, 14.0F, 14.0F, 10.0F, BorderRadius.all(7.0F), col(VIOLET, 150.0F * a));
-      DrawUtil.drawRoundedRect(m, px - 6.0F, py - 6.0F, 12.0F, 12.0F, BorderRadius.all(6.0F), Gradient.of(col(CYAN, 255.0F * a), col(VIOLET, 255.0F * a), col(PINK, 255.0F * a), col(VIOLET, 255.0F * a)));
-      DrawUtil.drawRoundedBorder(m, px - 11.0F, py - 2.5F, 22.0F, 5.0F, -0.6F, BorderRadius.all(2.5F), new ColorRGBA(255, 255, 255, 170.0F * a));
-      ctx.drawText(Fonts.BOLD.getFont(8.0F), "Tested Opus", x + 32.0F, y + 11.0F, col(TEXT, 255.0F * a));
-      ctx.drawText(Fonts.REGULAR.getFont(5.5F), "Pain \u00B7 deep space", x + 32.0F, y + 20.5F, col(DIM, 230.0F * a));
+      DrawUtil.drawRoundedRect(m, px - 5.0F, py - 5.0F, 10.0F, 10.0F, BorderRadius.all(5.0F), col(ACCENT, 220.0F * a));
+      DrawUtil.drawRoundedBorder(m, px - 10.0F, py - 2.0F, 20.0F, 4.0F, -0.6F, BorderRadius.all(2.0F), new ColorRGBA(210, 229, 232, 150.0F * a));
+      ctx.drawText(Fonts.BOLD.getFont(8.0F), "Space", x + 32.0F, y + 11.0F, col(TEXT, 255.0F * a));
+      ctx.drawText(Fonts.REGULAR.getFont(5.5F), "Forgotten", x + 32.0F, y + 20.5F, col(DIM, 230.0F * a));
       float cy = y + 40.0F;
       Font font = Fonts.MEDIUM.getFont(7.0F);
       Font small = Fonts.REGULAR.getFont(5.5F);
@@ -344,9 +259,8 @@ public class TestedOpusMenuScreen extends MenuScreen {
       float selectedY = this.smooth("cat_sel_y", cy + (float)this.categoryIndex(category) * CAT_H, 0.25F);
       float selShow = this.smooth("cat_sel_a", current != null ? 1.0F : 0.0F, 0.2F);
       if (selShow > 0.01F) {
-         ColorRGBA c = planetColor(category);
-         DrawUtil.drawRoundedRect(m, x + 6.0F, selectedY, SIDEBAR_W - 12.0F, CAT_H - 3.0F, BorderRadius.all(5.0F), Gradient.of(col(c, 55.0F * a * selShow), col(c, 55.0F * a * selShow), col(c, 4.0F * a * selShow), col(c, 4.0F * a * selShow)));
-         DrawUtil.drawRoundedRect(m, x + 6.0F, selectedY + 4.0F, 1.6F, CAT_H - 11.0F, BorderRadius.all(0.8F), col(c, 255.0F * a * selShow));
+         DrawUtil.drawRoundedRect(m, x + 6.0F, selectedY, SIDEBAR_W - 12.0F, CAT_H - 3.0F, BorderRadius.all(5.0F), col(RAISED, 230.0F * a * selShow));
+         DrawUtil.drawRoundedRect(m, x + 6.0F, selectedY + 4.0F, 1.6F, CAT_H - 11.0F, BorderRadius.all(0.8F), col(ACCENT, 255.0F * a * selShow));
       }
 
       for (Category cat : Category.values()) {
@@ -361,23 +275,11 @@ public class TestedOpusMenuScreen extends MenuScreen {
             DrawUtil.drawRoundedRect(m, x + 6.0F, cy, SIDEBAR_W - 12.0F, CAT_H - 3.0F, BorderRadius.all(5.0F), new ColorRGBA(255, 255, 255, 10.0F * hv * a));
          }
 
-         // планета категории; у выбранной — спутник на орбите
-         ColorRGBA pc = planetColor(cat);
+         // Индикатор выбранной категории.
          float pcx = x + 17.0F;
          float pcy = cy + (CAT_H - 3.0F) / 2.0F;
          float r = sel ? 3.6F : 3.0F;
-         if (sel) {
-            DrawUtil.drawShadow(m, pcx - 5.0F, pcy - 5.0F, 10.0F, 10.0F, 8.0F, BorderRadius.all(5.0F), col(pc, 170.0F * a));
-         }
-
-         DrawUtil.drawRoundedRect(m, pcx - r, pcy - r, r * 2.0F, r * 2.0F, BorderRadius.all(r), Gradient.of(col(pc.brighter(0.3F), 255.0F * a), col(pc, 255.0F * a), col(pc, 255.0F * a), col(pc.darker(0.4F), 255.0F * a)));
-         if (sel) {
-            float ang = time * 2.4F;
-            float mx = pcx + MathHelper.cos(ang) * 6.5F;
-            float my = pcy + MathHelper.sin(ang) * 2.6F;
-            DrawUtil.drawRoundedRect(m, mx - 1.0F, my - 1.0F, 2.0F, 2.0F, BorderRadius.all(1.0F), new ColorRGBA(255, 255, 255, 240.0F * a));
-         }
-
+         DrawUtil.drawRoundedRect(m, pcx - r, pcy - r, r * 2.0F, r * 2.0F, BorderRadius.all(r), col(sel ? ACCENT : new ColorRGBA(96, 111, 119), 255.0F * a));
          ColorRGBA tc = DIM.mix(TEXT, Math.max(sel ? 1.0F : 0.0F, hv * 0.7F));
          ctx.drawText(font, cat.getName(), x + 28.0F, cy + 5.0F, col(tc, 255.0F * a));
          String count = String.valueOf(this.countOf(cat));
@@ -392,7 +294,7 @@ public class TestedOpusMenuScreen extends MenuScreen {
          cy += CAT_H;
       }
 
-      // внизу — счётчик активных модулей, как «звёзд в созвездии»
+      // Счётчик активных модулей.
       int on = 0;
       int total = 0;
 
@@ -405,7 +307,7 @@ public class TestedOpusMenuScreen extends MenuScreen {
 
       float by = y + h - 24.0F;
       DrawUtil.drawRoundedRect(m, x + 8.0F, by, SIDEBAR_W - 16.0F, 16.0F, BorderRadius.all(5.0F), new ColorRGBA(255, 255, 255, 8.0F * a));
-      ctx.drawText(small, "\u2605 " + on + " / " + total + " \u0430\u043A\u0442\u0438\u0432\u043D\u043E", x + 14.0F, by + 5.5F, col(DIM.mix(CYAN, 0.4F), 240.0F * a));
+      ctx.drawText(small, on + " / " + total + " \u0430\u043A\u0442\u0438\u0432\u043D\u043E", x + 14.0F, by + 5.5F, col(DIM, 240.0F * a));
    }
 
    private int categoryIndex(Category cat) {
@@ -452,11 +354,11 @@ public class TestedOpusMenuScreen extends MenuScreen {
       float sy = y + 8.0F;
       float sh = 14.0F;
       float focus = this.smooth("search_focus", this.searchFocus ? 1.0F : 0.0F, 0.25F);
-      DrawUtil.drawRoundedRect(m, sx, sy, sw, sh, BorderRadius.all(7.0F), new ColorRGBA(255, 255, 255, (10.0F + 8.0F * focus) * a));
-      DrawUtil.drawRoundedBorder(m, sx, sy, sw, sh, -0.5F, BorderRadius.all(7.0F), col(DIM.mix(CYAN, focus), (40.0F + 140.0F * focus) * a));
+      DrawUtil.drawRoundedRect(m, sx, sy, sw, sh, BorderRadius.all(5.0F), new ColorRGBA(255, 255, 255, (10.0F + 8.0F * focus) * a));
+      DrawUtil.drawRoundedBorder(m, sx, sy, sw, sh, -0.5F, BorderRadius.all(5.0F), col(DIM.mix(ACCENT, focus), (40.0F + 100.0F * focus) * a));
       Font font = Fonts.REGULAR.getFont(6.0F);
       boolean empty = this.query.isEmpty();
-      String shown = empty && !this.searchFocus ? "\u041F\u043E\u0438\u0441\u043A \u043F\u043E \u0433\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0435..." : this.query + (this.searchFocus && System.currentTimeMillis() % 1000L < 520L ? "_" : "");
+      String shown = empty && !this.searchFocus ? "\u041F\u043E\u0438\u0441\u043A" : this.query + (this.searchFocus && System.currentTimeMillis() % 1000L < 520L ? "_" : "");
       ctx.drawText(Fonts.LUPA.getFont(5.5F), "\uF002", sx + 6.0F, sy + 4.0F, col(DIM, 230.0F * a));
       ctx.drawText(font, fit(font, shown, sw - 22.0F), sx + 15.0F, sy + 4.5F, col(empty ? DIM : TEXT, 255.0F * a));
       this.hits.add(new Hit(sx, sy, sw, sh, () -> {
@@ -483,7 +385,7 @@ public class TestedOpusMenuScreen extends MenuScreen {
       return out;
    }
 
-   private void drawModules(CustomDrawContext ctx, MatrixStack m, float x, float y, float w, float h, float time, float a) {
+   private void drawModules(CustomDrawContext ctx, MatrixStack m, float x, float y, float w, float h, float a) {
       List<Module> list = this.modules();
       float top = y + 2.0F;
       float bottom = y + h;
@@ -494,7 +396,7 @@ public class TestedOpusMenuScreen extends MenuScreen {
       float shown = this.smooth("modules_scroll", sc, 0.3F);
       if (list.isEmpty()) {
          Font font = Fonts.REGULAR.getFont(6.5F);
-         String text = "\u0422\u0443\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u0443\u0441\u0442\u043E\u0442\u0430 \u043A\u043E\u0441\u043C\u043E\u0441\u0430...";
+         String text = "\u041C\u043E\u0434\u0443\u043B\u0438 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u044B";
          ctx.drawText(font, text, x + (w - font.width(text)) / 2.0F, y + h / 2.0F - 3.0F, col(DIM, 220.0F * a));
          return;
       }
@@ -508,7 +410,7 @@ public class TestedOpusMenuScreen extends MenuScreen {
             // карточки «прилетают» по очереди при открытии
             float appear = MathHelper.clamp((float)(System.currentTimeMillis() - this.openedAt) / 300.0F - (float)index * 0.06F, 0.0F, 1.0F);
             float e = 1.0F - (1.0F - appear) * (1.0F - appear);
-            this.drawCard(ctx, m, module, x + 8.0F + (1.0F - e) * 14.0F, cy, w - 16.0F, a * e, top, bottom, time);
+            this.drawCard(ctx, m, module, x + 8.0F + (1.0F - e) * 14.0F, cy, w - 16.0F, a * e, top, bottom);
          }
 
          cy += CARD_H + CARD_GAP;
@@ -521,13 +423,13 @@ public class TestedOpusMenuScreen extends MenuScreen {
          float trackH = bottom - top - 8.0F;
          float barH = Math.max(14.0F, trackH * (bottom - top) / content);
          float barY = top + 4.0F + (trackH - barH) * (-shown / max);
-         DrawUtil.drawRoundedRect(m, x + w - 3.0F, barY, 1.6F, barH, BorderRadius.all(0.8F), col(VIOLET.mix(CYAN, 0.5F), 120.0F * a));
+         DrawUtil.drawRoundedRect(m, x + w - 3.0F, barY, 2.0F, barH, BorderRadius.all(1.0F), col(ACCENT, 150.0F * a));
       }
 
       this.hits.add(new Hit(x, top, w, bottom - top, null, null, null).scroll("modules"));
    }
 
-   private void drawCard(CustomDrawContext ctx, MatrixStack m, Module module, float x, float y, float w, float a, float top, float bottom, float time) {
+   private void drawCard(CustomDrawContext ctx, MatrixStack m, Module module, float x, float y, float w, float a, float top, float bottom) {
       boolean hover = this.mouseY >= top && this.mouseY <= bottom && GuiUtil.isHovered(x, y, w, CARD_H, this.mouseX, this.mouseY);
       if (hover) {
          this.hovered = module;
@@ -537,25 +439,19 @@ public class TestedOpusMenuScreen extends MenuScreen {
       float on = module.getAnimation().getValue();
       boolean isSel = this.selected == module;
       float sel = this.smooth("card_s_" + module.getName(), isSel ? 1.0F : 0.0F, 0.25F);
-      ColorRGBA pc = planetColor(module.getCategory());
       BorderRadius r = BorderRadius.all(6.0F);
       DrawUtil.drawRoundedRect(m, x, y, w, CARD_H, r, new ColorRGBA(255, 255, 255, (7.0F + 7.0F * hv) * a));
       if (on > 0.01F) {
-         ColorRGBA from = col(VIOLET, 70.0F * on * a);
-         ColorRGBA to = col(CYAN, 10.0F * on * a);
-         DrawUtil.drawRoundedRect(m, x, y, w, CARD_H, r, Gradient.of(from, from, to, to));
+         DrawUtil.drawRoundedRect(m, x, y, w, CARD_H, r, col(RAISED, 230.0F * on * a));
       }
 
-      DrawUtil.drawRoundedBorder(m, x, y, w, CARD_H, -0.5F, r, col(DIM.mix(CYAN, Math.max(on, sel)), (14.0F + 60.0F * Math.max(on * 0.7F, sel) + 20.0F * hv) * a));
-      // «звезда» статуса: выключен — тусклая, включён — горит и пульсирует
+      DrawUtil.drawRoundedBorder(m, x, y, w, CARD_H, -0.5F, r, col(DIM.mix(ACCENT, Math.max(on, sel)), (24.0F + 50.0F * Math.max(on * 0.7F, sel) + 12.0F * hv) * a));
+      // Статичный индикатор состояния модуля.
       float ox = x + 12.0F;
       float oy = y + CARD_H / 2.0F;
-      ColorRGBA star = new ColorRGBA(70, 74, 104).mix(CYAN.mix(new ColorRGBA(255, 255, 255), 0.25F), on);
+      ColorRGBA star = new ColorRGBA(80, 94, 101).mix(ACCENT, on);
       if (on > 0.01F) {
-         float p = 0.5F + 0.5F * MathHelper.sin(time * 3.0F + (float)module.getName().length());
-         DrawUtil.drawShadow(m, ox - 6.0F, oy - 6.0F, 12.0F, 12.0F, 10.0F, BorderRadius.all(6.0F), col(CYAN, (120.0F + 80.0F * p) * on * a));
-         float ring = 4.0F + 3.0F * p;
-         DrawUtil.drawRoundedBorder(m, ox - ring, oy - ring, ring * 2.0F, ring * 2.0F, -0.5F, BorderRadius.all(ring), col(CYAN, 120.0F * (1.0F - p) * on * a));
+         DrawUtil.drawRoundedRect(m, ox - 3.5F, oy - 3.5F, 7.0F, 7.0F, BorderRadius.all(3.5F), col(ACCENT, 65.0F * on * a));
       }
 
       DrawUtil.drawRoundedRect(m, ox - 2.5F, oy - 2.5F, 5.0F, 5.0F, BorderRadius.all(2.5F), col(star, 255.0F * a));
@@ -563,7 +459,7 @@ public class TestedOpusMenuScreen extends MenuScreen {
       Font small = Fonts.REGULAR.getFont(5.5F);
       boolean binding = this.bindingModule == module;
       String label = binding ? "\u041D\u0430\u0436\u043C\u0438 \u043A\u043B\u0430\u0432\u0438\u0448\u0443..." : module.getName();
-      ColorRGBA nameColor = binding ? CYAN : DIM.mix(TEXT, Math.max(on, 0.55F + 0.45F * hv));
+      ColorRGBA nameColor = binding ? ACCENT : DIM.mix(TEXT, Math.max(on, 0.55F + 0.45F * hv));
       ctx.drawText(name, label, x + 24.0F, y + 5.0F, col(nameColor, 255.0F * a));
       String desc = module.getInfo() != null ? module.getInfo().description() : "";
       float right = 18.0F;
@@ -583,10 +479,9 @@ public class TestedOpusMenuScreen extends MenuScreen {
          // маленькая орбита справа — у модуля есть настройки
          float gx = x + w - 11.0F;
          float gy = y + CARD_H / 2.0F;
-         ColorRGBA gc = DIM.mix(pc, Math.max(sel, hv * 0.5F));
+         ColorRGBA gc = DIM.mix(ACCENT, Math.max(sel, hv * 0.5F));
          DrawUtil.drawRoundedBorder(m, gx - 4.5F, gy - 4.5F, 9.0F, 9.0F, -0.5F, BorderRadius.all(4.5F), col(gc, 200.0F * a));
-         float ang = time * (isSel ? 3.0F : 0.8F);
-         DrawUtil.drawRoundedRect(m, gx + MathHelper.cos(ang) * 4.5F - 1.0F, gy + MathHelper.sin(ang) * 4.5F - 1.0F, 2.0F, 2.0F, BorderRadius.all(1.0F), col(gc, 255.0F * a));
+         DrawUtil.drawRoundedRect(m, gx - 1.0F, gy - 1.0F, 2.0F, 2.0F, BorderRadius.all(1.0F), col(gc, 255.0F * a));
          this.hits.add(new Hit(gx - 7.0F, y, 14.0F, CARD_H, () -> this.select(module), () -> this.select(module), null).clip(top, bottom));
       }
 
@@ -616,7 +511,7 @@ public class TestedOpusMenuScreen extends MenuScreen {
       DrawUtil.drawRect(m, x + 8.0F, y, w - 16.0F, 0.5F, new ColorRGBA(255, 255, 255, 12.0F * a));
       String hint = "\u041B\u041A\u041C \u2014 \u0432\u043A\u043B  \u00B7  \u041F\u041A\u041C \u2014 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438  \u00B7  \u0421\u041A\u041C \u2014 \u0431\u0438\u043D\u0434";
       if (show > 0.02F && this.lastTooltip != null) {
-         ctx.drawText(font, fit(font, this.lastTooltip.getName(), w - 16.0F), x + 10.0F, y + 5.5F, col(CYAN, 255.0F * a * show));
+         ctx.drawText(font, fit(font, this.lastTooltip.getName(), w - 16.0F), x + 10.0F, y + 5.5F, col(ACCENT, 255.0F * a * show));
       } else {
          ctx.drawText(font, fit(font, hint, w - 16.0F), x + 10.0F, y + 5.5F, col(DIM, 200.0F * a * (1.0F - show)));
       }
@@ -624,32 +519,28 @@ public class TestedOpusMenuScreen extends MenuScreen {
 
    // ───────────────────────────── орбита модуля (настройки) ─────────────────────────────
 
-   private void drawOrbit(CustomDrawContext ctx, MatrixStack m, float x, float y, float w, float h, float time, float a) {
+   private void drawOrbit(CustomDrawContext ctx, MatrixStack m, float x, float y, float w, float h, float a) {
       Module module = this.selected;
       if (module == null || module.getSettings().isEmpty()) {
-         // пустая орбита: планета с кольцами и подсказка
+         // Орбитальная деталь и подсказка, пока модуль не выбран.
          float cx = x + w / 2.0F;
          float cy = y + h / 2.0F - 14.0F;
-         for (int i = 0; i < 3; ++i) {
-            float rr = 14.0F + (float)i * 9.0F;
-            DrawUtil.drawRoundedBorder(m, cx - rr, cy - rr * 0.42F, rr * 2.0F, rr * 0.84F, -0.5F, BorderRadius.all(rr * 0.42F), col(DIM, (60.0F - (float)i * 15.0F) * a));
-            float ang = time * (1.2F - (float)i * 0.3F) + (float)i * 2.0F;
-            DrawUtil.drawRoundedRect(m, cx + MathHelper.cos(ang) * rr - 1.2F, cy + MathHelper.sin(ang) * rr * 0.42F - 1.2F, 2.4F, 2.4F, BorderRadius.all(1.2F), col(i == 0 ? CYAN : i == 1 ? PINK : VIOLET, 230.0F * a));
+         for (int i = 0; i < 2; ++i) {
+            float rr = 18.0F + (float)i * 12.0F;
+            DrawUtil.drawRoundedBorder(m, cx - rr, cy - rr * 0.42F, rr * 2.0F, rr * 0.84F, -0.5F, BorderRadius.all(rr * 0.42F), new ColorRGBA(150, 174, 182, (58.0F - (float)i * 14.0F) * a));
          }
 
-         DrawUtil.drawShadow(m, cx - 9.0F, cy - 9.0F, 18.0F, 18.0F, 12.0F, BorderRadius.all(9.0F), col(VIOLET, 140.0F * a));
-         DrawUtil.drawRoundedRect(m, cx - 7.0F, cy - 7.0F, 14.0F, 14.0F, BorderRadius.all(7.0F), Gradient.of(col(CYAN, 255.0F * a), col(VIOLET, 255.0F * a), col(VIOLET, 255.0F * a), col(PINK, 255.0F * a)));
+         DrawUtil.drawRoundedRect(m, cx - 4.0F, cy - 4.0F, 8.0F, 8.0F, BorderRadius.all(4.0F), col(ACCENT, 220.0F * a));
          Font font = Fonts.REGULAR.getFont(6.0F);
-         String l1 = "\u041F\u041A\u041C \u043F\u043E \u043C\u043E\u0434\u0443\u043B\u044E \u2014";
-         String l2 = "\u0438 \u043E\u043D \u0432\u044B\u0439\u0434\u0435\u0442 \u043D\u0430 \u043E\u0440\u0431\u0438\u0442\u0443";
+         String l1 = "\u041F\u041A\u041C \u043F\u043E \u043C\u043E\u0434\u0443\u043B\u044E";
+         String l2 = "\u0447\u0442\u043E\u0431\u044B \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438";
          ctx.drawText(font, l1, cx - font.width(l1) / 2.0F, cy + 34.0F, col(DIM, 230.0F * a));
          ctx.drawText(font, l2, cx - font.width(l2) / 2.0F, cy + 43.0F, col(DIM, 230.0F * a));
          return;
       }
 
       // шапка: название модуля, переключатель и бинд
-      ColorRGBA pc = planetColor(module.getCategory());
-      DrawUtil.drawRoundedRect(m, x + 10.0F, y + 11.0F, 6.0F, 6.0F, BorderRadius.all(3.0F), col(pc, 255.0F * a));
+      DrawUtil.drawRoundedRect(m, x + 10.0F, y + 11.0F, 6.0F, 6.0F, BorderRadius.all(3.0F), col(ACCENT, 255.0F * a));
       Font titleFont = Fonts.BOLD.getFont(8.0F);
       ctx.drawText(titleFont, fit(titleFont, module.getName(), w - 30.0F), x + 20.0F, y + 10.0F, col(TEXT, 255.0F * a));
       Font small = Fonts.REGULAR.getFont(5.5F);
@@ -657,7 +548,7 @@ public class TestedOpusMenuScreen extends MenuScreen {
       float py = y + 22.0F;
       String state = module.isEnabled() ? "\u0412\u041A\u041B" : "\u0412\u042B\u041A\u041B";
       float pw = 34.0F;
-      DrawUtil.drawRoundedRect(m, x + 10.0F, py, pw, 10.0F, BorderRadius.all(5.0F), new ColorRGBA(255, 255, 255, 14.0F * a).mix(col(CYAN, 170.0F * a), on));
+      DrawUtil.drawRoundedRect(m, x + 10.0F, py, pw, 10.0F, BorderRadius.all(5.0F), new ColorRGBA(255, 255, 255, 14.0F * a).mix(col(ACCENT, 170.0F * a), on));
       ctx.drawText(small, state, x + 10.0F + (pw - small.width(state)) / 2.0F, py + 3.0F, col(on > 0.5F ? DEEP : TEXT, 255.0F * a));
       this.hits.add(new Hit(x + 10.0F, py, pw, 10.0F, module::toggle, null, null));
       String bind = this.bindingModule == module ? "..." : module.getKeyCode() > 0 && Keyboard.getKeyName(module.getKeyCode()) != null ? Keyboard.getKeyName(module.getKeyCode()) : "\u0431\u0435\u0437 \u0431\u0438\u043D\u0434\u0430";
@@ -731,17 +622,13 @@ public class TestedOpusMenuScreen extends MenuScreen {
          ctx.drawText(font, name, x, y + 4.0F, text);
          float on = this.smooth(bool, bool.isEnabled() ? 1.0F : 0.0F, 0.3F);
          float tx = x + w - 15.0F;
-         if (on > 0.01F) {
-            DrawUtil.drawShadow(m, tx, y + 3.0F, 15.0F, 7.5F, 7.0F, BorderRadius.all(3.75F), col(CYAN, 90.0F * on * a));
-         }
-
-         DrawUtil.drawRoundedRect(m, tx, y + 3.0F, 15.0F, 7.5F, BorderRadius.all(3.75F), new ColorRGBA(255, 255, 255, 22.0F * a).mix(col(VIOLET.mix(CYAN, on), 230.0F * a), on));
+         DrawUtil.drawRoundedRect(m, tx, y + 3.0F, 15.0F, 7.5F, BorderRadius.all(3.75F), new ColorRGBA(255, 255, 255, 22.0F * a).mix(col(ACCENT, 210.0F * a), on));
          DrawUtil.drawRoundedRect(m, tx + 1.25F + 7.5F * on, y + 4.25F, 5.0F, 5.0F, BorderRadius.all(2.5F), new ColorRGBA(255, 255, 255, 255.0F * a));
          this.hits.add(new Hit(x, y, w, 13.0F, () -> bool.setEnabled(!bool.isEnabled()), null, null).clip(top, bottom));
       } else if (s instanceof NumberSetting num) {
          ctx.drawText(font, name, x, y + 2.5F, text);
          String value = format(num);
-         ctx.drawText(font, value, x + w - font.width(value), y + 2.5F, col(CYAN.mix(new ColorRGBA(255, 255, 255), 0.3F), 255.0F * a));
+         ctx.drawText(font, value, x + w - font.width(value), y + 2.5F, col(ACCENT, 255.0F * a));
          float range = num.getMax() - num.getMin();
          if (this.slider == num) {
             this.sliderX = x;
@@ -752,11 +639,8 @@ public class TestedOpusMenuScreen extends MenuScreen {
          float pct = range <= 0.0F ? 0.0F : (num.getCurrent() - num.getMin()) / range;
          float shown = this.smooth(num, pct, 0.35F);
          DrawUtil.drawRoundedRect(m, x, y + 13.0F, w, 3.0F, BorderRadius.all(1.5F), new ColorRGBA(255, 255, 255, 20.0F * a));
-         ColorRGBA c1 = col(VIOLET, 255.0F * a);
-         ColorRGBA c2 = col(CYAN, 255.0F * a);
-         DrawUtil.drawRoundedRect(m, x, y + 13.0F, Math.max(3.0F, w * shown), 3.0F, BorderRadius.all(1.5F), Gradient.of(c1, c1, c2, c2));
-         // ползунок — маленькая звезда
-         DrawUtil.drawShadow(m, x + w * shown - 4.0F, y + 10.5F, 8.0F, 8.0F, 7.0F, BorderRadius.all(4.0F), col(CYAN, 140.0F * a));
+         DrawUtil.drawRoundedRect(m, x, y + 13.0F, Math.max(3.0F, w * shown), 3.0F, BorderRadius.all(1.5F), col(ACCENT, 255.0F * a));
+         // Ползунок значения.
          DrawUtil.drawRoundedRect(m, x + w * shown - 3.0F, y + 11.5F, 6.0F, 6.0F, BorderRadius.all(3.0F), new ColorRGBA(255, 255, 255, 255.0F * a));
          final float fx = x;
          final float fw = w;
@@ -770,8 +654,8 @@ public class TestedOpusMenuScreen extends MenuScreen {
          ctx.drawText(font, name, x, y + 4.0F, text);
          String value = mode.get();
          float vw = font.width(value) + 10.0F;
-         DrawUtil.drawRoundedRect(m, x + w - vw, y + 1.5F, vw, 10.0F, BorderRadius.all(5.0F), col(VIOLET, 50.0F * a));
-         ctx.drawText(font, value, x + w - vw + 5.0F, y + 4.0F, col(CYAN.mix(new ColorRGBA(255, 255, 255), 0.4F), 255.0F * a));
+         DrawUtil.drawRoundedRect(m, x + w - vw, y + 1.5F, vw, 10.0F, BorderRadius.all(4.0F), col(RAISED, 255.0F * a));
+         ctx.drawText(font, value, x + w - vw + 5.0F, y + 4.0F, col(ACCENT, 255.0F * a));
          this.hits.add(new Hit(x, y, w, 13.0F, () -> cycle(mode, 1), () -> cycle(mode, -1), null).clip(top, bottom));
       } else if (s instanceof MultiBooleanSetting multi) {
          ctx.drawText(font, name, x, y + 2.5F, text);
@@ -779,7 +663,7 @@ public class TestedOpusMenuScreen extends MenuScreen {
 
          for (MultiBooleanSetting.Value v : multi.getBooleanSettings()) {
             float on = this.smooth(v, v.isEnabled() ? 1.0F : 0.0F, 0.3F);
-            DrawUtil.drawRoundedRect(m, x + 2.0F, ry + 1.5F, 6.0F, 6.0F, BorderRadius.all(3.0F), new ColorRGBA(255, 255, 255, 22.0F * a).mix(col(CYAN, 230.0F * a), on));
+            DrawUtil.drawRoundedRect(m, x + 2.0F, ry + 1.5F, 6.0F, 6.0F, BorderRadius.all(3.0F), new ColorRGBA(255, 255, 255, 22.0F * a).mix(col(ACCENT, 230.0F * a), on));
             ctx.drawText(font, fit(font, v.getName(), w - 12.0F), x + 12.0F, ry + 2.0F, dim.mix(text, on));
             this.hits.add(new Hit(x, ry, w, 9.5F, v::toggle, null, null).clip(top, bottom));
             ry += 10.0F;
@@ -835,7 +719,7 @@ public class TestedOpusMenuScreen extends MenuScreen {
          String value = str.get() + (active && System.currentTimeMillis() % 1000L < 520L ? "_" : "");
          DrawUtil.drawRoundedRect(m, x, y + 1.0F, w, 11.0F, BorderRadius.all(5.0F), new ColorRGBA(255, 255, 255, (active ? 22.0F : 11.0F) * a));
          if (active) {
-            DrawUtil.drawRoundedBorder(m, x, y + 1.0F, w, 11.0F, -0.5F, BorderRadius.all(5.0F), col(CYAN, 150.0F * a));
+            DrawUtil.drawRoundedBorder(m, x, y + 1.0F, w, 11.0F, -0.5F, BorderRadius.all(5.0F), col(ACCENT, 150.0F * a));
          }
 
          ctx.drawText(font, fit(font, value.isEmpty() ? s.getName() : value, w - 8.0F), x + 4.0F, y + 4.0F, value.isEmpty() ? dim : text);
@@ -844,9 +728,7 @@ public class TestedOpusMenuScreen extends MenuScreen {
             this.searchFocus = false;
          }, () -> str.set(""), null).clip(top, bottom));
       } else if (s instanceof ButtonSetting button) {
-         ColorRGBA b1 = col(VIOLET, 70.0F * a);
-         ColorRGBA b2 = col(CYAN, 50.0F * a);
-         DrawUtil.drawRoundedRect(m, x, y + 1.0F, w, 11.0F, BorderRadius.all(5.0F), Gradient.of(b1, b1, b2, b2));
+         DrawUtil.drawRoundedRect(m, x, y + 1.0F, w, 11.0F, BorderRadius.all(4.0F), col(RAISED, 255.0F * a));
          ctx.drawText(font, name, x + (w - font.width(name)) / 2.0F, y + 4.0F, text);
          this.hits.add(new Hit(x, y, w, 13.0F, () -> {
             if (button.getRunnable() != null) {
